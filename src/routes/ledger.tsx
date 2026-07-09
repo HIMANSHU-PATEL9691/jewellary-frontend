@@ -24,8 +24,8 @@ export default function LedgerPage() {
   const { data: purchases = [], isLoading: loadingPurchases } = useApi<any[]>(["purchases"], () => purchasesAPI.getAll());
 
   const isOperator = authUser?.role === "operator";
-  const invoices = useMemo(() => allInvoices.filter(i => isOperator ? i.type === "GST" : i.type !== "GST"), [allInvoices, isOperator]);
-  const rolePurchases = useMemo(() => purchases.filter(p => isOperator ? (p.type === "GST" || p.gstPct > 0) : !(p.type === "GST" || p.gstPct > 0)), [purchases, isOperator]);
+  const invoices = useMemo(() => allInvoices.filter(i => isOperator ? i.type === "GST" : i.type === "NON-GST"), [allInvoices, isOperator]);
+  const rolePurchases = useMemo(() => purchases.filter(p => isOperator ? (p.type === "GST" || p.gstPct > 0) : (p.type !== "GST" && (!p.gstPct || p.gstPct === 0))), [purchases, isOperator]);
 
   const isLoading = loadingInvoices || loadingExpenses || loadingOrders || loadingRepairs || loadingCustomers || loadingPurchases;
 

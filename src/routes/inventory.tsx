@@ -36,6 +36,7 @@ const empty: Product = {
   subcategory: "",
   note: "",
   huid: "",
+  hsnCode: "", // Default to empty for new products
   purity: "",
   grossWeight: 0,
   netWeight: 0,
@@ -47,6 +48,7 @@ const empty: Product = {
   stock: 1,
   barcode: "",
   imageUrl: "",
+  type: "NON-GST",
   imageUrls: [],
 } as any;
 
@@ -61,6 +63,8 @@ export default function InventoryPage() {
   }, ["inventory"]);
   const deleteMutation = useApiMutation((id: string) => inventoryAPI.delete(id), ["inventory"]);
 
+  const [authUser] = useLocalState<any>("ajms.auth", null);
+  const isOperator = authUser?.role === 'operator';
   const [categories, setCategories] = useLocalState<string[]>("ajms.categories", ["Gold", "Silver", "Diamond", "Platinum", "Coin"]);
   const [subcategories, setSubcategories] = useLocalState<Record<string, string[]>>("ajms.subcategories", {});
   const [open, setOpen] = useState(false);
@@ -81,31 +85,35 @@ export default function InventoryPage() {
 
   const products = useMemo(() => {
     if (!Array.isArray(allItems)) return [];
-    // Filter out Girvi and other non-product items that might accidentally be in the inventory data
-    return allItems.filter((p: any) => 
-      !p.loanNo && 
-      !p.loanAmount && 
-      !p.orderNo && 
-      !p.ticketNo && 
-      !p.billNo && 
-      !p.customerName &&
-      (p.category || "").toLowerCase().trim() !== "girvi" &&
-      !String(p.name || "").toLowerCase().includes("girvi") &&
-      !String(p.note || "").toLowerCase().includes("girvi")
+    // For GST view, be strict: only show items that are clearly products.
+    const gstProductFilter = allItems.filter((p: any) =>
+      (p.barcode || p.huid) && !p.loanNo && !p.ticketNo && !p.orderNo
     );
-  }, [allItems]);
+    // For non-GST view, be more lenient. Show anything that doesn't look like a loan, repair, or order.
+    const nonProductFilter = allItems.filter((p: any) => !p.loanNo && !p.ticketNo && !p.orderNo);
 
-  const filtered = products.filter(
-    (p) =>
-      (catFilter === "All" || p.category === catFilter) &&
-      ((p.name || "").toLowerCase().includes(debouncedQ.toLowerCase()) ||
-      (p.barcode || "").toLowerCase().includes(debouncedQ.toLowerCase()) ||
-      (p.huid || "").toLowerCase().includes(debouncedQ.toLowerCase()))
-  ).sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+    if (isOperator) {
+      return gstProductFilter.filter(p => p.type === "GST");
+    } else {
+      return nonProductFilter.filter(p => p.type !== "GST");
+    }
+  }, [allItems, isOperator]);
+
+  const filtered = useMemo(() => {
+    return products
+      .filter(
+        (p) =>
+          (catFilter === "All" || p.category === catFilter) &&
+          ((p.name || "").toLowerCase().includes(debouncedQ.toLowerCase()) ||
+            (p.barcode || "").toLowerCase().includes(debouncedQ.toLowerCase()) ||
+            (p.huid || "").toLowerCase().includes(debouncedQ.toLowerCase()))
+      )
+      .sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+  }, [products, catFilter, debouncedQ]);
 
   const categoryWeights = useMemo(() => {
     const weights: Record<string, number> = {};
-    filtered.forEach((p) => {
+    filtered.forEach((p: Product) => {
       const cat = p.category || "Other";
       weights[cat] = (weights[cat] || 0) + (p.netWeight || 0);
     });
@@ -118,7 +126,12 @@ export default function InventoryPage() {
 
   const startNew = () => {
     setEditingId(null);
-    setDraft({ ...empty, id: uid(), barcode: "AJ-" + uid().toUpperCase() });
+    const newType = isOperator ? "GST" : "NON-GST";
+    setDraft({ 
+      ...empty, 
+      id: uid(), 
+      barcode: "AJ-" + uid().toUpperCase(), 
+      type: newType, gstPct: newType === "GST" ? 3 : 0 });
     setImagePreviews([]);
     setOpen(true);
   };
@@ -130,9 +143,16 @@ export default function InventoryPage() {
     setOpen(true);
   };
   const save = async () => {
-    if (!draft.name) return;
+    if (!draft.name) { toast.error("Product Name is required."); return; }
+    if (draft.netWeight <= 0) { toast.error("Net Weight must be greater than 0."); return; }
+
     try {
-      const payload = { ...draft, imageUrl: imagePreviews[0] || "", imageUrls: imagePreviews };
+      const payload = { 
+        ...draft, 
+        hsnCode: draft.type === "GST" ? (draft.hsnCode || "71131910") : "", // Only set HSN for GST products
+        imageUrl: imagePreviews[0] || "", 
+        imageUrls: imagePreviews 
+      };
       if (editingId) {
         await updateMutation.mutateAsync({ id: editingId, body: payload });
       } else {
@@ -147,8 +167,24 @@ export default function InventoryPage() {
     await deleteMutation.mutateAsync(id);
   };
 
-  const set = <K extends keyof Product>(k: K, v: Product[K]) =>
-    setDraft((d) => ({ ...d, [k]: v }));
+  const set = <K extends keyof Product>(key: K, value: Product[K]) => {
+    setDraft((prev) => {
+      const newDraft = { ...prev, [key]: value };
+
+      // Auto-set HSN code based on category/subcategory
+      if (key === 'category' || key === 'subcategory') {
+        const cat = String(newDraft.category || "").toLowerCase();
+        const subcat = String(newDraft.subcategory || "").toLowerCase();
+
+        if (cat.includes("gold")) {
+          newDraft.hsnCode = subcat.includes("bullion") ? "71081310" : "71131910";
+        } else if (cat.includes("silver")) {
+          newDraft.hsnCode = subcat.includes("bullion") ? "71069100" : "71131110";
+        }
+      }
+      return newDraft;
+    });
+  };
 
   const handleImageChange = (files?: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -211,11 +247,13 @@ export default function InventoryPage() {
         const newProducts = json.map((row): Product | null => {
           const name = String(getVal(row, 'name', 'product name', 'item', 'product') || '').trim();
           if (!name || name === 'undefined') return null;
+          const type = isOperator ? "GST" : "NON-GST";
 
           return {
             id: uid(),
             barcode: "AJ-" + uid().toUpperCase(),
             name: name,
+            type: type,
             category: String(getVal(row, 'category', 'type', 'group') || 'Gold'),
             subcategory: String(getVal(row, 'subcategory', 'subcat') || ''),
             purity: String(getVal(row, 'purity', 'karat', 'quality') || '22K'),
@@ -226,6 +264,7 @@ export default function InventoryPage() {
             ratePerGram: parseFloat(getVal(row, 'rate/gram', 'rate', 'price', 'rate per gram')) || 0,
             stock: parseInt(String(getVal(row, 'stock', 'qty', 'quantity', 'count'))) || 1,
             huid: String(getVal(row, 'huid', 'hallmark', 'serial') || ''),
+            hsnCode: type === "GST" ? String(getVal(row, 'hsn', 'hsn code') || '71131910') : "",
             grossWeight: parseFloat(getVal(row, 'gross weight', 'gross wt')) || 0,
             stoneWeight: parseFloat(getVal(row, 'stone weight', 'less Wt')) || 0,
             note: String(getVal(row, 'note', 'remarks', 'description') || ''),
@@ -355,11 +394,11 @@ export default function InventoryPage() {
             </DialogContent>
           </Dialog>
           <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
+          <DialogTrigger asChild>
             <Button size="lg" className="flex-1 sm:flex-none" onClick={startNew}>
               <Plus className="w-4 h-4 mr-2" /> Add Product
             </Button>
-            </DialogTrigger>
+          </DialogTrigger>
           <DialogContent className="max-w-2xl max-h-[75vh] overflow-y-auto" onInteractOutside={(e) => e.preventDefault()}>
             <DialogHeader>
               <DialogTitle className="font-display text-2xl">
@@ -375,6 +414,7 @@ export default function InventoryPage() {
                   <Input value={draft.name} onChange={(e) => set("name", e.target.value)} />
                 </Field>
               </div>
+
               <Field label="Category">
                 <div className="flex gap-2 items-center">
                   <Select value={draft.category} onValueChange={(v) => set("category", v as Product["category"]) }>
@@ -442,6 +482,7 @@ export default function InventoryPage() {
                 </div>
               </Field>
               <Field label="HUID"><Input value={draft.huid} onChange={(e) => set("huid", e.target.value)} /></Field>
+              {isOperator && <Field label="HSN Code"><Input value={draft.hsnCode || ""} onChange={(e) => set("hsnCode", e.target.value)} /></Field>}
               <Field label="Purity"><Input value={draft.purity} onChange={(e) => set("purity", e.target.value)} /></Field>
               
               <div className="md:col-span-2 grid grid-cols-3 gap-3 bg-muted/30 p-3 rounded-lg border border-border">
@@ -560,6 +601,7 @@ export default function InventoryPage() {
                   <th>Category</th>
                   <th>Subcat</th>
                   <th>Purity</th>
+                  {isOperator && <th>HSN</th>}
                   <th>Gross Wt</th>
                   <th>less Wt</th>
                   <th>Net Wt</th>
@@ -586,6 +628,7 @@ export default function InventoryPage() {
                     <td><Badge variant="secondary">{p.category}</Badge></td>
                     <td>{p.subcategory || "—"}</td>
                     <td>{p.purity}</td>
+                    {isOperator && <td>{p.hsnCode}</td>}
                     <td>{p.grossWeight || 0} g</td>
                     <td>{p.stoneWeight || 0} g</td>
                     <td>{p.netWeight} g</td>

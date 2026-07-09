@@ -37,17 +37,6 @@ export default function BillingPage() {
   const [authUser] = useLocalState<any>("ajms.auth", null);
   const { data: invoices = [] } = useApi<any[]>(["invoices"], () => invoicesAPI.getAll());
   const { data: rawProducts = [] } = useApi<any[]>(["inventory"], () => inventoryAPI.getAll());
-  const products = useMemo(() => rawProducts.filter((p: any) => 
-      !p.loanNo && 
-      !p.loanAmount && 
-      !p.orderNo && 
-      !p.ticketNo && 
-      !p.billNo && 
-      !p.customerName &&
-      (p.category || "").toLowerCase().trim() !== "girvi" &&
-      !String(p.name || "").toLowerCase().includes("girvi") &&
-      !String(p.note || "").toLowerCase().includes("girvi")
-  ), [rawProducts]);
   const { data: customers = [] } = useApi<any[]>(["customers"], () => customerAPI.getAll());
   const { data: ratesList = [] } = useApi<any[]>(["goldRates"], () => goldRatesAPI.getAll());
   const { data: orders = [] } = useApi<any[]>(["orders"], () => ordersAPI.getAll());
@@ -96,6 +85,24 @@ export default function BillingPage() {
   const isOperator = authUser?.role === 'operator';
   const isGst = type === "GST";
 
+  const products = useMemo(() => {
+    const baseFilter = rawProducts.filter((p: any) => 
+        !p.loanNo && 
+        !p.loanAmount && 
+        !p.orderNo && 
+        !p.ticketNo && 
+        !p.billNo && 
+        !p.customerName &&
+        (p.category || "").toLowerCase().trim() !== "girvi" &&
+        !String(p.name || "").toLowerCase().includes("girvi") &&
+        !String(p.note || "").toLowerCase().includes("girvi")
+    );
+    if (isGst) {
+      return baseFilter.filter(p => p.type === "GST");
+    }
+    return baseFilter.filter(p => p.type !== "GST");
+  }, [rawProducts, isGst]);
+
   const addProduct = (pid: string) => {
     const p = products.find((x) => (x.id || x._id) === pid);
     if (!p) return;
@@ -126,6 +133,7 @@ export default function BillingPage() {
       {
         productId: p.id || p._id,
         name: itemName,
+        hsnCode: p.hsnCode,
         purity: p.purity,
         netWeight: 0,
         grossWeight: 0,
@@ -200,6 +208,7 @@ export default function BillingPage() {
             updated[idx] = {
               ...item,
               ...patch,
+              hsnCode: matchedProduct.hsnCode,
               purity: matchedProduct.purity,
               netWeight: matchedProduct.netWeight,
               grossWeight: matchedProduct.grossWeight !== undefined ? matchedProduct.grossWeight : matchedProduct.netWeight,
@@ -340,7 +349,7 @@ export default function BillingPage() {
 
   const save = async () => {
     if (items.length === 0 || !customerId) {
-      toast.error("Please select a customer and add items.");
+      toast.error("Please select a customer and add at least one item.");
       return;
     }
 
@@ -398,10 +407,10 @@ export default function BillingPage() {
     const balanceDue = Math.max(0, totals.gTotal - safeActualPaid);
 
     const cleanItems = items.map((it: any) => {
-      const { _id, id, grossWeight, stoneWeight, ...rest } = it;
+      const { _id, id, grossWeight, stoneWeight, hsnCode, ...rest } = it;
       const gw = grossWeight !== undefined ? grossWeight : rest.netWeight;
       const sw = stoneWeight || 0;
-      return { ...rest, productId: `${rest.productId}__GW_${gw}__SW_${sw}` };
+      return { ...rest, hsnCode, productId: `${rest.productId}__GW_${gw}__SW_${sw}` };
     });
 
     let cleanPayments = initialPayment;
@@ -915,13 +924,14 @@ export default function BillingPage() {
                     <p className="text-sm text-muted-foreground py-12 text-center">
                       Add products from the dropdown to start billing.
                     </p>
-                  ) : (
+                  ) : (//
                     <div className="overflow-x-auto w-full border border-border rounded-md">
-                      <table className="w-full text-sm min-w-200">
-                      <thead className="text-left text-muted-foreground border-b bg-muted/20">
+                      <table className="w-full text-sm">
+                      <thead className="text-left text-muted-foreground border-b bg-muted/30">
                         <tr>
-                          <th className="p-3 font-medium">Product</th>
-                          <th className="py-3 font-medium w-16">Pcs</th>
+                          {isGst && <th className="p-2 font-medium w-44">HSN Code</th>}
+                          <th className="p-2 font-medium min-w-28">Product</th>
+                          <th className="py-2 font-medium w-16">Pcs</th>
                           <th className="py-3 font-medium w-20">Gross Wt</th>
                           <th className="py-3 font-medium w-20">less Wt</th>
                           <th className="py-3 font-medium w-20">Net Wt</th>
@@ -938,7 +948,23 @@ export default function BillingPage() {
                           const amount = it.netWeight * it.ratePerGram;
                           return (
                             <tr key={i} className="border-b last:border-0 hover:bg-muted/10 transition-colors">
-                              <td className="p-3 min-w-40 space-y-2">
+                              {isGst && (
+                                <td className="p-2 space-y-1.5 align-top w-44">
+                                  <Input value={it.hsnCode || ""} onChange={(e) => updateItem(i, { hsnCode: e.target.value })} className="h-8 text-sm font-medium" placeholder="HSN Code" />
+                                  <Select onValueChange={(v) => updateItem(i, { hsnCode: v })}>
+                                    <SelectTrigger className="h-8 text-xs bg-background">
+                                      <SelectValue placeholder="Quick Select HSN..." />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="71131910">Jewellery (71131910)</SelectItem>
+                                      <SelectItem value="71081310">Gold Bullion (71081310)</SelectItem>
+                                      <SelectItem value="71131110">Silver Ornament (71131110)</SelectItem>
+                                      <SelectItem value="71069100">Silver Bullion (71069100)</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </td>
+                              )}
+                              <td className="p-2 min-w-36 space-y-1.5"> 
                                 <Input value={it.name} onChange={(e) => updateItem(i, { name: e.target.value })} className="h-8 text-sm font-medium" placeholder="Item Name" />
                                 <Input value={it.purity} onChange={(e) => updateItem(i, { purity: e.target.value })} className="h-7 text-xs" placeholder="Purity (e.g. 22K)" />
                               </td>
@@ -1407,6 +1433,7 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                 <tr>
                   <th className="border border-slate-300 py-1 px-1.5 text-center w-8 text-slate-600">#</th>
                   <th className="border border-slate-300 py-1 px-1.5 text-left text-slate-600">Description of Goods</th>
+                {inv.type === "GST" && <th className="border border-slate-300 py-1 px-1.5 text-left text-slate-600">HSN</th>}
                   <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Pcs</th>
                   <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Gross Wt</th>
                   <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">less Wt</th>
@@ -1436,6 +1463,7 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                         <div className="font-semibold leading-tight">{it.name}</div>
                         <div className="text-[10px] text-slate-500">Purity: {it.purity}</div>
                       </td>
+                      {inv.type === "GST" && <td className="border border-slate-300 py-1 px-1.5 text-left">{it.hsnCode || ''}</td>}
                       <td className="border border-slate-300 py-1 px-1.5 text-right">{it.qty}</td>
                       <td className="border border-slate-300 py-1 px-1.5 text-right">{gw} g</td>
                       <td className="border border-slate-300 py-1 px-1.5 text-right">{sw} g</td>

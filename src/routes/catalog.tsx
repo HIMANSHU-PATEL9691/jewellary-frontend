@@ -14,15 +14,20 @@ import { type Product, inr } from "@/lib/storage";
 import { useDebounce } from "@/lib/utils";
 import { toast } from "sonner";
 
+import { useLocalState } from "@/lib/storage"; // Import useLocalState
+
 export default function CatalogPage() {
   const { data: allItems = [], isLoading } = useApi<Product[]>(["inventory"], () => inventoryAPI.getAll());
   const createMutation = useApiMutation((data: Product) => inventoryAPI.create(data), ["inventory"]);
   const deleteMutation = useApiMutation((id: string) => inventoryAPI.delete(id), ["inventory"]);
   
+  const [authUser] = useLocalState<any>("ajms.auth", null); // Get authUser
+  const isOperator = authUser?.role === 'operator'; // Determine if user is operator
+
   const products = useMemo(() => {
     if (!Array.isArray(allItems)) return [];
     // Filter out Girvi and other non-product items that might accidentally be in the inventory data
-    return allItems.filter((p: any) => 
+    const baseFilter = allItems.filter((p: any) => 
       !p.loanNo && 
       !p.loanAmount && 
       !p.orderNo && 
@@ -33,6 +38,8 @@ export default function CatalogPage() {
       !String(p.name || "").toLowerCase().includes("girvi") &&
       !String(p.note || "").toLowerCase().includes("girvi")
     );
+    // Apply GST/NON-GST filtering based on user role
+    return baseFilter.filter(p => isOperator ? p.type === "GST" : p.type !== "GST");
   }, [allItems]);
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 300);
@@ -45,6 +52,7 @@ export default function CatalogPage() {
   const [draft, setDraft] = useState<Partial<Product>>({
     name: "",
     category: "Gold",
+    hsnCode: "71131910",
     purity: "22K",
     netWeight: 0,
     ratePerGram: 7200,
@@ -112,7 +120,7 @@ export default function CatalogPage() {
 
   const handleSave = async () => {
     if (!draft.name) {
-      toast.error("Item name is required.");
+      toast.error("Item Name is required.");
       return;
     }
     try {
@@ -123,6 +131,7 @@ export default function CatalogPage() {
         category: draft.category || "Gold",
         subcategory: draft.subcategory || "",
         note: "Catalog Item",
+        hsnCode: draft.hsnCode || "71131910",
         purity: draft.purity || "22K",
         netWeight: draft.netWeight || 0,
         grossWeight: draft.netWeight || 0,
@@ -138,7 +147,7 @@ export default function CatalogPage() {
       } as Product);
       toast.success("Catalog item saved to database!");
       setAddOpen(false);
-      setDraft({ name: "", category: "Gold", purity: "22K", netWeight: 0, ratePerGram: 7200, makingCharge: 0, stock: 0, imageUrl: "", imageUrls: [], note: "Catalog Item" });
+      setDraft({ name: "", category: "Gold", hsnCode: "71131910", purity: "22K", netWeight: 0, ratePerGram: 7200, makingCharge: 0, stock: 0, imageUrl: "", imageUrls: [], note: "Catalog Item" });
     } catch (error) {
       console.error("Save error:", error);
       toast.error("Failed to save to database. Check backend connection.");
@@ -195,8 +204,21 @@ export default function CatalogPage() {
                 <Input value={draft.name} onChange={e => setDraft({ ...draft, name: e.target.value })} placeholder="e.g. Diamond Necklace" />
               </div>
               <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5"><Label>Category</Label><Input value={draft.category} onChange={e => setDraft({ ...draft, category: e.target.value })} placeholder="Gold, Silver..." /></div>
-                <div className="space-y-1.5"><Label>Purity</Label><Input value={draft.purity} onChange={e => setDraft({ ...draft, purity: e.target.value })} placeholder="22K, 18K..." /></div>
+                <div className="space-y-1.5">
+                  <Label>Category</Label>
+                  <Input value={draft.category} onChange={e => {
+                    const newCategory = e.target.value;
+                    let newHsn = draft.hsnCode;
+                    if (newCategory.toLowerCase().includes("gold")) {
+                      newHsn = "71131910";
+                    } else if (newCategory.toLowerCase().includes("silver")) {
+                      newHsn = "71131110";
+                    }
+                    setDraft({ ...draft, category: newCategory, hsnCode: newHsn });
+                  }} placeholder="Gold, Silver..." />
+                </div>
+                <div className="space-y-1.5"><Label>Purity</Label><Input value={draft.purity || ""} onChange={e => setDraft({ ...draft, purity: e.target.value })} placeholder="22K, 18K..." /></div>
+                <div className="space-y-1.5"><Label>HSN Code</Label><Input value={draft.hsnCode} onChange={e => setDraft({ ...draft, hsnCode: e.target.value })} placeholder="e.g. 7113" /></div>
                 <div className="space-y-1.5"><Label>Weight (g)</Label><Input type="number" value={draft.netWeight || ""} onChange={e => setDraft({ ...draft, netWeight: Number(e.target.value) })} /></div>
                 <div className="space-y-1.5"><Label>Rate (₹/g)</Label><Input type="number" value={draft.ratePerGram || ""} onChange={e => setDraft({ ...draft, ratePerGram: Number(e.target.value) })} /></div>
               </div>
@@ -425,6 +447,12 @@ export default function CatalogPage() {
                           <Hash className="w-3.5 h-3.5" /> HUID
                         </span>
                         <span className="font-semibold tracking-wider">{selectedProduct.huid}</span>
+                      </div>
+                    )}
+                    {selectedProduct.hsnCode && (
+                      <div className="col-span-2 border-t border-border pt-3 mt-1">
+                        <span className="text-xs text-muted-foreground">HSN Code</span>
+                        <span className="font-semibold tracking-wider block">{selectedProduct.hsnCode}</span>
                       </div>
                     )}
                   </div>

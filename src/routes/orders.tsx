@@ -66,8 +66,8 @@ export default function OrdersPage() {
   const [form, setForm] = useState<Order>(empty);
 
   const save = async () => {
-    if (!form.itemDescription) return;
-    if (form.customerMobile !== "NEW" && !form.customerName) return;
+    if (!form.itemDescription) { toast.error("Item Description is required."); return; }
+    if (form.customerMobile !== "NEW" && !form.customerName) { toast.error("Please select a customer."); return; }
 
     let custName = form.customerName;
     let custMobile = form.customerMobile;
@@ -221,7 +221,7 @@ export default function OrdersPage() {
                   <option>Gold</option><option>Silver</option><option>Diamond</option><option>Platinum</option><option>Other</option>
                 </select>
               </div>
-              <Field label="Purity" v={form.purity} on={v => setForm({...form, purity: v})} />
+              <Field label="Purity" v={form.purity || ""} on={v => setForm({...form, purity: v})} />
               <Field label="Fixed Rate ₹ (Optional)" type="number" v={String(form.fixedPrice || "")} on={v => setForm({...form, fixedPrice: +v})} />
               <Field label="Advance Paid ₹" type="number" v={String(form.advancePaid || "")} on={v => setForm({...form, advancePaid: +v})} />
               <Field label="Date" type="date" v={form.date} on={v => setForm({...form, date: v})} />

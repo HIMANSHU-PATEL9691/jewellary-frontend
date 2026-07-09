@@ -44,7 +44,9 @@ export default function PurchasesPage() {
   });
 
   const save = async () => {
-    if (!form.supplierName || !form.weight) return;
+    if (!form.supplierName) { toast.error("Supplier Name is required."); return; }
+    if (!form.weight || form.weight <= 0) { toast.error("Weight must be greater than 0."); return; }
+
     const billNo = form.billNo || `PUR-${(list.length + 1).toString().padStart(4, "0")}`;
     const total = calcTotal(form);
     try {

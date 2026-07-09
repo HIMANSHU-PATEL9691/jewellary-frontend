@@ -52,7 +52,7 @@ export default function KarigarsPage() {
 
   const save = async () => {
     if (!form.name || !form.mobile || !form.username || !form.password) {
-      toast.error("Name, mobile, username, and password are required");
+      toast.error("Name, Mobile, Username, and Password are required.");
       return;
     }
 

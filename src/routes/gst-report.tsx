@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { inr, type Invoice } from "@/lib/storage";
 import { formatDate } from "@/lib/utils";
 import { useApi } from "@/hooks/useApi";
@@ -16,11 +16,11 @@ export default function GstReportPage() {
   const { data: invoices = [], isLoading } = useApi<Invoice[]>(["invoices"], () => invoicesAPI.getAll());
   const { data: purchases = [], isLoading: isLoadingP } = useApi<any[]>(["purchases"], () => purchasesAPI.getAll());
 
-  const [reportType, setReportType] = useState<"Daily" | "Monthly">("Daily");
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
-  const [selectedMonth, setSelectedMonth] = useState<string>(new Date().toISOString().slice(0, 7)); // YYYY-MM
+  const today = new Date().toISOString().slice(0, 10);
+  const [startDate, setStartDate] = useState<string>(today);
+  const [endDate, setEndDate] = useState<string>(today);
   const [page, setPage] = useState(1);
-  const [dateFocused, setDateFocused] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
 
   const gstInvoices = useMemo(() => {
     return invoices.filter((i) => i.type === "GST");
@@ -32,23 +32,23 @@ export default function GstReportPage() {
 
   const filteredInvoices = useMemo(() => {
     let result = gstInvoices;
-    if (reportType === "Daily") {
-      result = gstInvoices.filter((i) => i.createdAt && i.createdAt.startsWith(selectedDate));
-    } else {
-      result = gstInvoices.filter((i) => i.createdAt && i.createdAt.startsWith(selectedMonth));
-    }
+    result = gstInvoices.filter((i) => {
+      if (!i.createdAt) return false;
+      const invoiceDate = i.createdAt.slice(0, 10);
+      return invoiceDate >= startDate && invoiceDate <= endDate;
+    });
     return [...result].sort((a, b) => (a.customerName || "").localeCompare(b.customerName || ""));
-  }, [gstInvoices, reportType, selectedDate, selectedMonth]);
+  }, [gstInvoices, startDate, endDate]);
 
   const filteredPurchases = useMemo(() => {
     let result = gstPurchases;
-    if (reportType === "Daily") {
-      result = gstPurchases.filter((p) => p.date && p.date.startsWith(selectedDate));
-    } else {
-      result = gstPurchases.filter((p) => p.date && p.date.startsWith(selectedMonth));
-    }
+    result = gstPurchases.filter((p) => {
+      if (!p.date) return false;
+      const purchaseDate = p.date.slice(0, 10);
+      return purchaseDate >= startDate && purchaseDate <= endDate;
+    });
     return [...result].sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || ""));
-  }, [gstPurchases, reportType, selectedDate, selectedMonth]);
+  }, [gstPurchases, startDate, endDate]);
 
   const stats = useMemo(() => {
     let taxable = 0;
@@ -89,52 +89,58 @@ export default function GstReportPage() {
   const currentPage = Math.min(page, totalPages);
   const paginated = filteredInvoices.slice((currentPage - 1) * 10, currentPage * 10);
 
-  const exportToExcel = () => {
-    const periodLabel = reportType === "Daily" ? selectedDate : selectedMonth;
-    const rows = [
-      ["GST Report", reportType, periodLabel],
-      [],
-      ["Invoice No", "Date", "Customer Name", "Customer Mobile", "Taxable Value (Rs)", "CGST (Rs)", "SGST (Rs)", "Total Tax (Rs)", "Total Amount (Rs)"]
-    ];
+  const generateExcel = async (type: 'sales' | 'purchases' | 'both') => {
+    const XLSX = await import('xlsx');
+    const periodLabel = `${startDate}_to_${endDate}`;
+    const wb = XLSX.utils.book_new();
 
-    filteredInvoices.forEach((i) => {
-      const invTaxable = i.subtotal - (i.discount || 0) - (i.oldGoldAmount || 0);
-      const invCgst = i.gstAmount / 2;
-      const invSgst = i.gstAmount / 2;
-      rows.push([
-        i.number,
-        formatDate(i.createdAt),
-        i.customerName,
-        i.customerMobile,
-        invTaxable.toFixed(2),
-        invCgst.toFixed(2),
-        invSgst.toFixed(2),
-        i.gstAmount.toFixed(2),
-        i.total.toFixed(2)
-      ]);
-    });
+    if (type === 'sales' || type === 'both') {
+      const salesRows: (string | number)[][] = [
+        ["GST Sales Report", `From ${formatDate(startDate)} to ${formatDate(endDate)}`],
+        [],
+        ["Invoice No", "Date", "Customer Name", "Customer Mobile", "Taxable Value", "CGST", "SGST", "Total Tax", "Total Amount"]
+      ];
 
-    rows.push([]);
-    rows.push(["TOTAL", "", "", "", stats.taxable.toFixed(2), stats.cgst.toFixed(2), stats.sgst.toFixed(2), stats.tax.toFixed(2), stats.total.toFixed(2)]);
+      filteredInvoices.forEach((i) => {
+        const invTaxable = i.subtotal - (i.discount || 0) - (i.oldGoldAmount || 0);
+        salesRows.push([
+          i.number,
+          formatDate(i.createdAt),
+          i.customerName,
+          i.customerMobile,
+          invTaxable,
+          i.gstAmount / 2,
+          i.gstAmount / 2,
+          i.gstAmount,
+          i.total
+        ]);
+      });
 
-    rows.push([]);
-    rows.push(["GST Purchases"]);
-    rows.push(["Bill No", "Date", "Supplier Name", "Payment Mode", "Taxable Value (Rs)", "CGST (Rs)", "SGST (Rs)", "Total Tax (Rs)", "Total Amount (Rs)"]);
-    filteredPurchases.forEach((p) => {
-      const base = p.weight * p.ratePerGram + (p.makingCharge || 0);
-      const pTaxAmt = (base * (p.gstPct || 3)) / 100;
-      rows.push([p.billNo, formatDate(p.date), p.supplierName, p.paymentMode, base.toFixed(2), (pTaxAmt/2).toFixed(2), (pTaxAmt/2).toFixed(2), pTaxAmt.toFixed(2), p.total.toFixed(2)]);
-    });
-    rows.push(["TOTAL", "", "", "", stats.pTaxable.toFixed(2), stats.pCgst.toFixed(2), stats.pSgst.toFixed(2), stats.pTax.toFixed(2), stats.pTotal.toFixed(2)]);
+      salesRows.push([]);
+      salesRows.push(["TOTAL", "", "", "", stats.taxable, stats.cgst, stats.sgst, stats.tax, stats.total]);
+      const ws = XLSX.utils.aoa_to_sheet(salesRows);
+      XLSX.utils.book_append_sheet(wb, ws, "GST Sales");
+    }
 
-    const csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.map(cell => `"${cell}"`).join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `gst_report_${reportType.toLowerCase()}_${periodLabel}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if (type === 'purchases' || type === 'both') {
+      const purchaseRows: (string | number)[][] = [
+        ["GST Purchases Report", `From ${formatDate(startDate)} to ${formatDate(endDate)}`],
+        [],
+        ["Bill No", "Date", "Supplier Name", "Payment Mode", "Taxable Value", "CGST", "SGST", "Total Tax", "Total Amount"]
+      ];
+      filteredPurchases.forEach((p) => {
+        const base = p.weight * p.ratePerGram + (p.makingCharge || 0);
+        const pTaxAmt = (base * (p.gstPct || 3)) / 100;
+        purchaseRows.push([p.billNo, formatDate(p.date), p.supplierName, p.paymentMode, base, pTaxAmt / 2, pTaxAmt / 2, pTaxAmt, p.total]);
+      });
+      purchaseRows.push([]);
+      purchaseRows.push(["TOTAL", "", "", "", stats.pTaxable, stats.pCgst, stats.pSgst, stats.pTax, stats.pTotal]);
+      const ws = XLSX.utils.aoa_to_sheet(purchaseRows);
+      XLSX.utils.book_append_sheet(wb, ws, "GST Purchases");
+    }
+
+    XLSX.writeFile(wb, `gst_report_${periodLabel}.xlsx`);
+    setExportOpen(false);
   };
 
   return (
@@ -146,53 +152,59 @@ export default function GstReportPage() {
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-end w-full sm:w-auto gap-4">
           <div className="space-y-1.5 w-full sm:w-auto">
-            <Label className="text-xs">Report Type</Label>
-            <Select value={reportType} onValueChange={(v) => setReportType(v as "Daily" | "Monthly")}>
-              <SelectTrigger className="w-full sm:w-32 bg-background"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Daily">Daily</SelectItem>
-                <SelectItem value="Monthly">Monthly</SelectItem>
-              </SelectContent>
-            </Select>
+            <Label className="text-xs">Start Date</Label>
+            <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
           </div>
           <div className="space-y-1.5 w-full sm:w-auto">
-            <Label className="text-xs">Select Period</Label>
-            {reportType === "Daily" ? (
-              (() => {
-                let displayValue = selectedDate;
-                if (!dateFocused && selectedDate) {
-                  const parts = selectedDate.split('-');
-                  if (parts.length === 3) {
-                    displayValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
-                  }
-                }
-                return (
-                  <Input type={dateFocused ? "date" : "text"} placeholder="DD/MM/YYYY" value={displayValue} onChange={(e) => setSelectedDate(e.target.value)} onFocus={() => setDateFocused(true)} onBlur={() => setDateFocused(false)} className="w-full sm:w-48 bg-background h-9" />
-                );
-              })()
-            ) : (
-              <Input type="month" value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="w-full sm:w-48 bg-background h-9" />
-            )}
+            <Label className="text-xs">End Date</Label>
+            <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
           </div>
-          <Button onClick={exportToExcel} disabled={filteredInvoices.length === 0} variant="outline" className="h-9 w-full sm:w-auto">
-            <Download className="w-4 h-4 mr-2" /> Export to Excel
-          </Button>
+          <Dialog open={exportOpen} onOpenChange={setExportOpen}>
+            <DialogTrigger asChild>
+              <Button disabled={filteredInvoices.length === 0 && filteredPurchases.length === 0} variant="outline" className="h-9 w-full sm:w-auto">
+                <Download className="w-4 h-4 mr-2" /> Export
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="sm:max-w-md">
+              <DialogHeader>
+                <DialogTitle>Export GST Report</DialogTitle>
+                <DialogDescription>
+                  Choose which data you would like to export to an Excel file.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-1 gap-4 py-4">
+                <Button onClick={() => generateExcel('sales')} disabled={filteredInvoices.length === 0}>Export Sales Only</Button>
+                <Button onClick={() => generateExcel('purchases')} disabled={filteredPurchases.length === 0}>Export Purchases Only</Button>
+                <Button onClick={() => generateExcel('both')} disabled={filteredInvoices.length === 0 && filteredPurchases.length === 0}>Export Both Sales & Purchases</Button>
+              </div>
+            </DialogContent>
+          </Dialog>
         </div>
       </header>
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-4 mb-6">
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Total Sales Invs</div><div className="text-xl font-display mt-1">{stats.count}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Sales Taxable</div><div className="text-xl font-display mt-1 text-blue-600">{inr(stats.taxable)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Sales Tax</div><div className="text-xl font-display mt-1 text-amber-600">{inr(stats.tax)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Total Sales</div><div className="text-xl font-display mt-1 text-green-600">{inr(stats.total)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Total Purchases</div><div className="text-xl font-display mt-1">{stats.pCount}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Purch. Taxable</div><div className="text-xl font-display mt-1 text-blue-600">{inr(stats.pTaxable)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Purch. Tax</div><div className="text-xl font-display mt-1 text-amber-600">{inr(stats.pTax)}</div></CardContent></Card>
-        <Card><CardContent className="pt-6 px-4"><div className="text-xs text-muted-foreground">Total Purchases</div><div className="text-xl font-display mt-1 text-rose-600">{inr(stats.pTotal)}</div></CardContent></Card>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        <Card>
+          <CardHeader><CardTitle className="font-display flex items-center gap-2 text-base"><FileText className="w-5 h-5 text-primary"/>Sales Summary (Outward)</CardTitle></CardHeader>
+          <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <StatCard label="Invoices" value={stats.count} />
+            <StatCard label="Taxable Value" value={inr(stats.taxable)} className="text-blue-600" />
+            <StatCard label="GST Collected" value={inr(stats.tax)} className="text-amber-600" />
+            <StatCard label="Total Sales" value={inr(stats.total)} className="text-green-600" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader><CardTitle className="font-display flex items-center gap-2 text-base"><ShoppingBag className="w-5 h-5 text-primary"/>Purchases Summary (Inward)</CardTitle></CardHeader>
+          <CardContent className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <StatCard label="Bills" value={stats.pCount} />
+            <StatCard label="Taxable Value" value={inr(stats.pTaxable)} className="text-blue-600" />
+            <StatCard label="GST Paid (ITC)" value={inr(stats.pTax)} className="text-amber-600" />
+            <StatCard label="Total Purchases" value={inr(stats.pTotal)} className="text-rose-600" />
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
-        <CardHeader><CardTitle className="font-display flex items-center gap-2"><FileText className="w-5 h-5"/> {reportType} GST Sales (Outward)</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="font-display flex items-center gap-2"><FileText className="w-5 h-5"/> GST Sales (Outward)</CardTitle></CardHeader>
         <CardContent className="p-0">
           {isLoading || isLoadingP ? (
             <p className="text-center text-muted-foreground py-12">Loading data...</p>
@@ -226,7 +238,7 @@ export default function GstReportPage() {
       </Card>
       
       <Card className="mt-6">
-        <CardHeader><CardTitle className="font-display flex items-center gap-2"><ShoppingBag className="w-5 h-5"/> {reportType} GST Purchases (Inward)</CardTitle></CardHeader>
+        <CardHeader><CardTitle className="font-display flex items-center gap-2"><ShoppingBag className="w-5 h-5"/> GST Purchases (Inward)</CardTitle></CardHeader>
         <CardContent className="p-0">
           {isLoading || isLoadingP ? (
             <p className="text-center text-muted-foreground py-12">Loading data...</p>
@@ -251,5 +263,14 @@ export default function GstReportPage() {
         </CardContent>
       </Card>
     </Layout>
+  );
+}
+
+function StatCard({ label, value, className }: { label: string; value: string | number; className?: string }) {
+  return (
+    <div className="bg-muted/40 p-4 rounded-lg">
+      <div className="text-xs text-muted-foreground">{label}</div>
+      <div className={`text-lg font-display mt-1 ${className}`}>{value}</div>
+    </div>
   );
 }

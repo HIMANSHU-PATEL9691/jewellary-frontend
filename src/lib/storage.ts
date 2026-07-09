@@ -26,7 +26,8 @@ export type Product = {
   subcategory?: string;
   note?: string;
   huid?: string;
-  purity: string; // 22K / 18K / 925
+  hsnCode?: string;
+  purity?: string; // 22K / 18K / 925
   grossWeight: number;
   netWeight: number;
   stoneWeight: number;
@@ -38,6 +39,7 @@ export type Product = {
   barcode: string;
   imageUrl?: string;
   imageUrls?: string[];
+  type?: "GST" | "NON-GST";
 };
 
 export type Customer = {
@@ -54,7 +56,8 @@ export type Customer = {
 export type InvoiceItem = {
   productId: string;
   name: string;
-  purity: string;
+  purity?: string;
+  hsnCode?: string;
   netWeight: number;
   grossWeight?: number;
   stoneWeight?: number;
@@ -115,7 +118,7 @@ export type Advance = {
   customerName: string;
   customerMobile: string;
   metal: "Gold" | "Silver";
-  purity: string;
+  purity?: string;
   ratePerGram: number; // locked at advance day
   amount: number; // advance amount paid
   weightLocked: number; // amount/rate
@@ -130,7 +133,7 @@ export type GirviItem = {
   itemDescription: string;
   grossWeight: number;
   netWeight: number;
-  purity: string;
+  purity?: string;
   marketValue?: number;
 };
 
@@ -255,7 +258,7 @@ export type Order = {
   customerAddress?: string;
   itemDescription: string;
   metal: "Gold" | "Silver" | "Diamond" | "Platinum" | "Other";
-  purity: string;
+  purity?: string;
   estimatedWeight?: number;
   estimatedPrice?: number;
   fixedPrice?: number;

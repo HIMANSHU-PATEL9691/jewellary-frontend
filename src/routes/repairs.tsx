@@ -57,7 +57,8 @@ export default function RepairsPage() {
   const [newCust, setNewCust] = useState({ name: "", phone: "", phone2: "", address: "" });
 
   const save = async () => {
-    if (form.customerMobile !== "NEW" && !form.customerName) return;
+    if (form.customerMobile !== "NEW" && !form.customerName) { toast.error("Please select a customer."); return; }
+    if (!form.itemDescription) { toast.error("Item Description is required."); return; }
 
     let custName = form.customerName;
     let custMobile = form.customerMobile;
