@@ -46,7 +46,6 @@ export default function BillingPage() {
   const createCustomerMutation = useApiMutation((data: any) => customerAPI.create(data), ["customers"]);
   const createMutation = useApiMutation((data: any) => invoicesAPI.create(data), ["invoices"]);
   const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices"]);
-  const updateProductMutation = useApiMutation((data: { id: string; body: any }) => inventoryAPI.update(data.id, data.body), ["inventory"]);
   const updateMutation = useApiMutation((data: { id: string; body: any }) => invoicesAPI.update(data.id, data.body), ["invoices"]);
   const updateOrderMutation = useApiMutation((data: { id: string; body: any }) => ordersAPI.update(data.id, data.body), ["orders"]);
   const updateRepairMutation = useApiMutation((data: { id: string; body: any }) => repairsAPI.update(data.id, data.body), ["repairs"]);
@@ -77,6 +76,7 @@ export default function BillingPage() {
   const [searchDate, setSearchDate] = useState("");
   const [searchDateFocused, setSearchDateFocused] = useState(false);
   const [newCust, setNewCust] = useState({ name: "", phone: "", phone2: "", address: "" });
+  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
   
   const [openCustomItemDialog, setOpenCustomItemDialog] = useState(false);
   const [customItemSearch, setCustomItemSearch] = useState("");
@@ -281,6 +281,7 @@ export default function BillingPage() {
     setSearchCust("");
     setSearchProd("");
     setCustomItemSearch("");
+    setInvoiceDate(new Date().toISOString().slice(0, 10));
     setOpenCustomItemDialog(false);
     setNewCust({ name: "", phone: "", phone2: "", address: "" });
   };
@@ -297,6 +298,7 @@ export default function BillingPage() {
     setEditingId(inv._id || inv.id);
     setType(inv.type);
     setCustomerId(inv.customerId);
+    setInvoiceDate(new Date(inv.createdAt).toISOString().slice(0, 10));
     setSearchCust(inv.customerName || "");
     const parsedItems = (inv.items || []).map((it: any) => {
       let pid = it.productId;
@@ -426,10 +428,12 @@ export default function BillingPage() {
     }
 
     let newNumber = existingInv ? existingInv.number : "";
-    if (!existingInv) {
-      const typeInvoices = invoices.filter(i => i.type === type && !i.number?.startsWith("MAN-"));
+    if (!newNumber) { // This will be true for new invoices
       const prefix = type === "GST" ? "GST-" : "INV-";
-      newNumber = prefix + (typeInvoices.length + 1).toString().padStart(4, "0");
+      // Find the highest number for the given prefix and increment it
+      const relevantInvoices = invoices.filter(i => i.number?.startsWith(prefix));
+      const maxNum = relevantInvoices.reduce((max, i) => Math.max(max, parseInt(i.number.split('-')[1]) || 0), 0);
+      newNumber = prefix + (maxNum + 1).toString().padStart(4, "0");
     }
 
     const inv: any = {
@@ -450,6 +454,7 @@ export default function BillingPage() {
       balanceDue,
       payments: cleanPayments,
       customerSignature,
+      createdAt: new Date(invoiceDate).toISOString(),
       authorizedSignatory,
       linkedOrderId: linkedOrderId || undefined,
     };
@@ -475,18 +480,6 @@ export default function BillingPage() {
           }
         }
         
-        for (const item of items) {
-          const actualPid = item.productId ? item.productId.split("__GW_")[0] : item.productId;
-          const p = products.find((x) => (x.id || x._id) === actualPid);
-          if (p) {
-            const newStock = Math.max(0, (p.stock || 0) - (item.qty || 1));
-            const newNetWeight = Math.max(0, Number(((p.netWeight || 0) - (item.netWeight || 0)).toFixed(3)));
-            const itemGross = (item as any).grossWeight !== undefined ? (item as any).grossWeight : item.netWeight;
-            const newGrossWeight = Math.max(0, Number(((p.grossWeight || 0) - (itemGross || 0)).toFixed(3)));
-            await updateProductMutation.mutateAsync({ id: p._id || p.id, body: { ...p, stock: newStock, netWeight: newNetWeight, grossWeight: newGrossWeight } });
-          }
-        }
-        
         setViewing(saved);
         toast.success("Invoice generated successfully");
       }
@@ -499,18 +492,7 @@ export default function BillingPage() {
 
   const removeInvoice = async (invoice: Invoice) => {
     if (window.confirm(`Are you sure you want to delete Invoice ${invoice.number}? This will also add the sold items back to your inventory.`)) {
-      try {
-        for (const item of invoice.items) {
-          const actualPid = item.productId ? item.productId.split("__GW_")[0] : item.productId;
-          const p = products.find((x) => (x.id || x._id) === actualPid);
-          if (p) {
-            const newStock = (p.stock || 0) + (item.qty || 1);
-            const newNetWeight = Number(((p.netWeight || 0) + (item.netWeight || 0)).toFixed(3));
-            const itemGross = (item as any).grossWeight !== undefined ? (item as any).grossWeight : item.netWeight;
-            const newGrossWeight = Number(((p.grossWeight || 0) + (itemGross || 0)).toFixed(3));
-            await updateProductMutation.mutateAsync({ id: p._id || p.id, body: { ...p, stock: newStock, netWeight: newNetWeight, grossWeight: newGrossWeight } });
-          }
-        }
+      try {        
         await deleteMutation.mutateAsync(invoice._id || invoice.id || "");
         toast.success("Invoice deleted and stock restored.");
       } catch (e) { toast.error("Failed to delete invoice."); }
@@ -531,7 +513,14 @@ export default function BillingPage() {
     if (searchDate) {
       list = list.filter((i) => i.createdAt && new Date(i.createdAt).toISOString().slice(0, 10) === searchDate);
     }
-    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return list.sort((a, b) => {
+      // A temporary numeric ID means it's a new item, so it should be on top.
+      const isANew = a._id && /^\d+$/.test(a._id);
+      const isBNew = b._id && /^\d+$/.test(b._id);
+      if (isANew && !isBNew) return -1;
+      if (!isANew && isBNew) return 1;
+      return (b.number || "").localeCompare(a.number || "");
+    });
   }, [invoices, debouncedSearchQuery, searchDate]);
 
   const nonGstInvoices = useMemo(() => {
@@ -549,7 +538,13 @@ export default function BillingPage() {
     if (nonGstFilter === "MAN") {
       list = list.filter((i) => i.number?.startsWith("MAN-"));
     }
-    return list.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    return list.sort((a, b) => {
+      // A temporary numeric ID means it's a new item, so it should be on top.
+      const isANew = a._id && /^\d+$/.test(a._id);
+      const isBNew = b._id && /^\d+$/.test(b._id);
+      if (isANew && !isBNew) return -1;
+      if (!isANew && isBNew) return 1;
+      return (b.number || "").localeCompare(a.number || "");});
   }, [invoices, debouncedSearchQuery, searchDate, nonGstFilter]);
 
   return (
@@ -577,7 +572,7 @@ export default function BillingPage() {
                   <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs">1</span>
                   Invoice Details
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                   <div className="space-y-1.5">
                     <Label className="text-xs">Search Customer</Label>
                     <Input
@@ -617,7 +612,7 @@ export default function BillingPage() {
                     />
                   </div>
 
-                  <div className="space-y-3">
+                  <div className="space-y-3 md:col-span-2">
                     <div className="space-y-1.5">
                       <Label className="text-xs">Customer</Label>
                       <Select value={customerId} onValueChange={(val) => {
@@ -646,11 +641,17 @@ export default function BillingPage() {
                       </Select>
                     </div>
 
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs">Invoice Date</Label>
+                        <Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value || new Date().toISOString().slice(0, 10))} className="bg-background" />
+                      </div>
+                    </div>
                     {customerId === "NEW" && (
                       <div className="p-3 rounded-md bg-primary/5 border border-primary/20 text-sm space-y-3 mt-2">
                         <div className="space-y-1.5"><Label className="text-xs">Full Name *</Label><Input value={newCust.name} onChange={e => setNewCust({...newCust, name: e.target.value})} className="h-8 bg-background" /></div>
                         <div className="space-y-1.5"><Label className="text-xs">Mobile No (optional)</Label><Input value={newCust.phone} onChange={e => setNewCust({...newCust, phone: e.target.value})} className="h-8 bg-background" /></div>
-                        <div className="space-y-1.5"><Label className="text-xs">Mobile No 2 (optional)</Label><Input value={newCust.phone2} onChange={e => setNewCust({...newCust, phone2: e.target.value})} className="h-8 bg-background" /></div>
+                        {/* <div className="space-y-1.5"><Label className="text-xs">Mobile No 2 (optional)</Label><Input value={newCust.phone2} onChange={e => setNewCust({...newCust, phone2: e.target.value})} className="h-8 bg-background" /></div> */}
                         <div className="space-y-1.5"><Label className="text-xs">Address *</Label><Input value={newCust.address} onChange={e => setNewCust({...newCust, address: e.target.value})} className="h-8 bg-background" /></div>
                       </div>
                     )}
