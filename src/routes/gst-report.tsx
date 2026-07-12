@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription } from "@/components/ui/dialog";
 import { inr, type Invoice } from "@/lib/storage";
-import { formatDate } from "@/lib/utils";
+import { formatDate as formatDateUtil } from "@/lib/utils";
 import { useApi } from "@/hooks/useApi";
 import { invoicesAPI } from "@/lib/api";
 import { purchasesAPI } from "@/lib/api";
@@ -21,6 +21,12 @@ export default function GstReportPage() {
   const [endDate, setEndDate] = useState<string>(today);
   const [page, setPage] = useState(1);
   const [exportOpen, setExportOpen] = useState(false);
+
+  const formatDate = (date: string | Date) => {
+    if (!date) return "";
+    const d = typeof date === "string" ? new Date(date) : date;
+    return isNaN(d.getTime()) ? "" : formatDateUtil(d);
+  };
 
   const gstInvoices = useMemo(() => {
     return invoices.filter((i) => i.type === "GST");

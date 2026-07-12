@@ -28,14 +28,19 @@ import {
 } from "@/lib/storage";
 import { formatDate, useDebounce } from "@/lib/utils";
 import { useApi, useApiMutation } from "@/hooks/useApi";
+import { useQueryClient } from "@tanstack/react-query";
+
+
 import { invoicesAPI, inventoryAPI, customerAPI, goldRatesAPI, ordersAPI, repairsAPI } from "@/lib/api";
 import { toast } from "sonner";
 import { PaymentQr } from "@/components/PaymentQr";
 import { InvoiceTerms, ShopHeader } from "@/components/InvoiceBranding";
 
 export default function BillingPage() {
+
+  const queryClient = useQueryClient();
   const [authUser] = useLocalState<any>("ajms.auth", null);
-  const { data: invoices = [] } = useApi<any[]>(["invoices"], () => invoicesAPI.getAll());
+  const { data: invoices = [] } = useApi<Invoice[]>(["invoices"], () => invoicesAPI.getAll());
   const { data: rawProducts = [] } = useApi<any[]>(["inventory"], () => inventoryAPI.getAll());
   const { data: customers = [] } = useApi<any[]>(["customers"], () => customerAPI.getAll());
   const { data: ratesList = [] } = useApi<any[]>(["goldRates"], () => goldRatesAPI.getAll());
@@ -47,12 +52,26 @@ export default function BillingPage() {
   const createMutation = useApiMutation((data: any) => invoicesAPI.create(data), ["invoices"]);
   const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices"]);
   const updateMutation = useApiMutation((data: { id: string; body: any }) => invoicesAPI.update(data.id, data.body), ["invoices"]);
+
+  // NOTE: date update from table was removed because it was not reliably working.
+  // Backend endpoint exists: PUT /api/invoices/:id/date
+  // If needed later, re-add with correct mutation options.
+  const updateInvoiceDateMutation = useApiMutation(
+    (data: { id: string; createdAt: string }) => invoicesAPI.updateDate(data.id, data.createdAt)
+  );
+
   const updateOrderMutation = useApiMutation((data: { id: string; body: any }) => ordersAPI.update(data.id, data.body), ["orders"]);
   const updateRepairMutation = useApiMutation((data: { id: string; body: any }) => repairsAPI.update(data.id, data.body), ["repairs"]);
+
 
   const [viewing, setViewing] = useState<Invoice | null>(null);
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const [dateEditOpen, setDateEditOpen] = useState(false);
+  const [dateEditingId, setDateEditingId] = useState<string | null>(null);
+  const [dateEditingValue, setDateEditingValue] = useState(new Date().toISOString().slice(0, 10));
+
 
   const [type, setType] = useState<"GST" | "NON-GST">("GST");
   const [customerId, setCustomerId] = useState<string>("");
@@ -73,8 +92,10 @@ export default function BillingPage() {
   const [nonGstFilter, setNonGstFilter] = useState<"All" | "INV" | "MAN">("All");
   const [searchQuery, setSearchQuery] = useState("");
   const debouncedSearchQuery = useDebounce(searchQuery, 300);
-  const [searchDate, setSearchDate] = useState("");
-  const [searchDateFocused, setSearchDateFocused] = useState(false);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const [startDateFocused, setStartDateFocused] = useState(false);
+  const [endDateFocused, setEndDateFocused] = useState(false);
   const [newCust, setNewCust] = useState({ name: "", phone: "", phone2: "", address: "" });
   const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().slice(0, 10));
   
@@ -415,13 +436,15 @@ export default function BillingPage() {
       return { ...rest, hsnCode, productId: `${rest.productId}__GW_${gw}__SW_${sw}` };
     });
 
+    const newInvoiceDate = new Date(invoiceDate).toISOString();
+
     let cleanPayments = initialPayment;
     const oldPaid = existingInv?.amountPaid || 0;
     if (existingInv) {
       if (safeActualPaid === oldPaid) {
-        cleanPayments = existingInv.payments || [];
+        cleanPayments = (existingInv.payments || []).map(p => ({ ...p, date: newInvoiceDate }));
       } else if (Array.isArray(existingInv.payments) && existingInv.payments.length > 0) {
-        const oldFirstDate = existingInv.payments[0].date || existingInv.createdAt;
+        const oldFirstDate = newInvoiceDate;
         initialPayment.forEach(p => p.date = oldFirstDate);
         cleanPayments = initialPayment;
       }
@@ -454,7 +477,7 @@ export default function BillingPage() {
       balanceDue,
       payments: cleanPayments,
       customerSignature,
-      createdAt: new Date(invoiceDate).toISOString(),
+      createdAt: newInvoiceDate,
       authorizedSignatory,
       linkedOrderId: linkedOrderId || undefined,
     };
@@ -504,14 +527,76 @@ export default function BillingPage() {
   const todayInvoices = roleInvoices.filter(i => new Date(i.createdAt).toDateString() === today);
   const todayRevenue = todayInvoices.reduce((s, i) => s + i.total, 0);
 
+  const openDateEditor = (inv: any) => {
+    const id = inv._id || inv.id;
+    if (!id) {
+      return;
+    }
+    setDateEditingId(id);
+    setDateEditingValue(new Date(inv.createdAt).toISOString().slice(0, 10));
+    setDateEditOpen(true);
+  };
+
+  const saveInvoiceDate = async () => {
+    if (!dateEditingId) {
+      return;
+    }
+
+    // invoiceDate input uses YYYY-MM-DD; backend expects any parsable date
+    // To avoid timezone issues, create date in UTC from YYYY-MM-DD parts
+    const [year, month, day] = dateEditingValue.split('-').map(Number);
+    const parsed = new Date(Date.UTC(year, month - 1, day));
+
+    if (Number.isNaN(parsed.getTime())) {
+      toast.error("Invalid invoice date");
+      return;
+    }
+    
+    try {
+      await updateInvoiceDateMutation.mutateAsync({
+        id: dateEditingId,
+        createdAt: parsed.toISOString(),
+      });
+
+      // Optimistically update the local cache for an immediate UI update
+      queryClient.setQueryData(['invoices'], (oldData: Invoice[] | undefined) => {
+        if (!oldData) return [];
+        return oldData.map(invoice => 
+          (invoice._id || invoice.id) === dateEditingId 
+            ? { ...invoice, createdAt: parsed.toISOString() } 
+            : invoice
+        );
+      });
+
+      // Invalidate to ensure data consistency in the background without blocking UI
+      queryClient.invalidateQueries({ queryKey: ["invoices"] });
+
+      toast.success("Invoice date updated");
+      setDateEditOpen(false);
+      setDateEditingId(null);
+    } catch (e: any) {
+      toast.error(e?.message || "Failed to update invoice date");
+    }
+  };
+
+
+
+
+
+
+
   const gstInvoices = useMemo(() => {
     let list = invoices.filter((i) => i.type === "GST");
     if (debouncedSearchQuery) {
       const q = debouncedSearchQuery.toLowerCase().trim();
       list = list.filter((i) => (i.number || "").toLowerCase().includes(q) || (i.customerName || "").toLowerCase().includes(q) || (i.customerMobile || "").includes(q) || (i.customerAddress || "").toLowerCase().includes(q));
     }
-    if (searchDate) {
-      list = list.filter((i) => i.createdAt && new Date(i.createdAt).toISOString().slice(0, 10) === searchDate);
+    if (startDate && endDate) {
+      list = list.filter(i => {
+        if (!i.createdAt) return false;
+        const invoiceDate = i.createdAt.slice(0, 10);
+        return invoiceDate >= startDate && invoiceDate <= endDate;
+      });
     }
     return list.sort((a, b) => {
       // A temporary numeric ID means it's a new item, so it should be on top.
@@ -521,7 +606,7 @@ export default function BillingPage() {
       if (!isANew && isBNew) return 1;
       return (b.number || "").localeCompare(a.number || "");
     });
-  }, [invoices, debouncedSearchQuery, searchDate]);
+  }, [invoices, debouncedSearchQuery, startDate, endDate]);
 
   const nonGstInvoices = useMemo(() => {
     let list = invoices.filter((i) => i.type === "NON-GST");
@@ -529,8 +614,12 @@ export default function BillingPage() {
       const q = debouncedSearchQuery.toLowerCase().trim();
       list = list.filter((i) => (i.number || "").toLowerCase().includes(q) || (i.customerName || "").toLowerCase().includes(q) || (i.customerMobile || "").includes(q) || (i.customerAddress || "").toLowerCase().includes(q));
     }
-    if (searchDate) {
-      list = list.filter((i) => i.createdAt && new Date(i.createdAt).toISOString().slice(0, 10) === searchDate);
+    if (startDate && endDate) {
+      list = list.filter(i => {
+        if (!i.createdAt) return false;
+        const invoiceDate = i.createdAt.slice(0, 10);
+        return invoiceDate >= startDate && invoiceDate <= endDate;
+      });
     }
     if (nonGstFilter === "INV") {
       list = list.filter((i) => !i.number?.startsWith("MAN-"));
@@ -545,7 +634,7 @@ export default function BillingPage() {
       if (isANew && !isBNew) return -1;
       if (!isANew && isBNew) return 1;
       return (b.number || "").localeCompare(a.number || "");});
-  }, [invoices, debouncedSearchQuery, searchDate, nonGstFilter]);
+  }, [invoices, debouncedSearchQuery, startDate, endDate, nonGstFilter]);
 
   return (
     <Layout>
@@ -1212,21 +1301,34 @@ export default function BillingPage() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9 w-full bg-background border-border shadow-sm" placeholder="Search invoice, name, mobile, or address..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          {(() => {
-            let displayValue = searchDate;
-            if (!searchDateFocused && searchDate) {
-              const parts = searchDate.split('-');
-              if (parts.length === 3) {
-                displayValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
+        <div className="flex items-end gap-4 w-full sm:w-auto">
+          <div>
+            {(() => {
+              let displayValue = startDate;
+              if (!startDateFocused && startDate) {
+                const parts = startDate.split('-');
+                if (parts.length === 3) displayValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
               }
-            }
-            return (
-              <Input type={searchDateFocused ? "date" : "text"} placeholder="DD/MM/YYYY" value={displayValue} onChange={(e) => setSearchDate(e.target.value)} onFocus={() => setSearchDateFocused(true)} onBlur={() => setSearchDateFocused(false)} className="w-full sm:w-40 bg-background border-border shadow-sm" />
-            );
-          })()}
-          {searchDate && (
-            <Button variant="ghost" onClick={() => setSearchDate("")} className="shrink-0">
+              return (
+                <Input type={startDateFocused ? "date" : "text"} placeholder="Start Date" value={displayValue} onChange={(e) => setStartDate(e.target.value)} onFocus={() => setStartDateFocused(true)} onBlur={() => setStartDateFocused(false)} className="w-full sm:w-40 bg-background border-border shadow-sm" />
+              );
+            })()}
+          </div>
+          <div>
+            {(() => {
+              let displayValue = endDate;
+              if (!endDateFocused && endDate) {
+                const parts = endDate.split('-');
+                if (parts.length === 3) displayValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
+              }
+              return (
+                <Input type={endDateFocused ? "date" : "text"} placeholder="End Date" value={displayValue} onChange={(e) => setEndDate(e.target.value)} onFocus={() => setEndDateFocused(true)} onBlur={() => setEndDateFocused(false)} className="w-full sm:w-40 bg-background border-border shadow-sm" />
+              );
+            })()}
+          </div>
+
+          {(startDate || endDate) && (
+            <Button variant="ghost" onClick={() => { setStartDate(""); setEndDate(""); }} className="shrink-0 self-end">
               Clear
             </Button>
           )}
@@ -1310,9 +1412,15 @@ export default function BillingPage() {
                             <Button size="icon" variant="ghost" onClick={() => editInvoice(i)}>
                               <Pencil className="w-4 h-4 text-muted-foreground hover:text-primary" />
                             </Button>
+
+                            <Button size="icon" variant="ghost" onClick={() => openDateEditor(i)} title="Edit Invoice Date">
+                              <Receipt className="w-4 h-4 text-muted-foreground hover:text-primary" />
+                            </Button>
+
                             <Button size="icon" variant="ghost" onClick={() => removeInvoice(i)}>
                               <Trash2 className="w-4 h-4 text-red-500" />
                             </Button>
+
                           </div>
                         </td>
                       </tr>
@@ -1335,9 +1443,54 @@ export default function BillingPage() {
       )})}
 
       {viewing && <InvoiceModal inv={viewing} onClose={() => setViewing(null)} />}
+
+      <Dialog open={dateEditOpen} onOpenChange={(v) => {
+        setDateEditOpen(v);
+        if (!v) setDateEditingId(null);
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Edit Invoice Date</DialogTitle>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Invoice Date</Label>
+              <Input
+                type="date"
+                value={dateEditingValue}
+                onChange={(e) => setDateEditingValue(e.target.value || new Date().toISOString().slice(0, 10))}
+                className="bg-background"
+              />
+            </div>
+
+            <div className="flex gap-2 justify-end">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDateEditOpen(false);
+                  setDateEditingId(null);
+                }}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={saveInvoiceDate}
+                disabled={!dateEditingId}
+              >
+                Save
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
     </Layout>
   );
 }
+
 
 function Row({ label, v, className, valueClassName }: { label: string; v: string; className?: string; valueClassName?: string }) {
   return (

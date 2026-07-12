@@ -144,7 +144,12 @@ export const invoicesAPI = {
   update: (id: string, data: any) =>
     apiCall(`/invoices/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => apiCall(`/invoices/${id}`, { method: 'DELETE' }),
+  // Update only invoice date (createdAt); no inventory changes
+  updateDate: (id: string, createdAt: string) =>
+    apiCall(`/invoices/${id}/date`, { method: 'PUT', body: JSON.stringify({ createdAt }) }),
 };
+
+
 // Gold Rates API
 export const goldRatesAPI = {
   getAll: () => apiCall('/gold-rates'),
