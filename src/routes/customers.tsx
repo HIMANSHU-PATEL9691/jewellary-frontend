@@ -148,6 +148,22 @@ export default function CustomersPage() {
     ["invoices"]
   );
 
+  const deleteInvoiceMutation = useApiMutation(
+    (id: string) => invoicesAPI.delete(id),
+    ["invoices"]
+  );
+  const deleteOrderMutation = useApiMutation(
+    (id: string) => ordersAPI.delete(id),
+    ["orders"]
+  );
+  const deleteRepairMutation = useApiMutation(
+    (id: string) => repairsAPI.delete(id),
+    ["repairs"]
+  );
+  const deleteGirviMutation = useApiMutation(
+    (id: string) => girviAPI.delete(id),
+    ["girvis"]
+  );
   // Create mutation
   const createMutation = useApiMutation(
     (data: Customer) => customerAPI.create(data),
@@ -252,6 +268,42 @@ export default function CustomersPage() {
     }
   };
 
+  const removeInvoice = async (invoice: Invoice) => {
+    if (window.confirm(`Are you sure you want to delete Invoice ${invoice.number}? This will also add the sold items back to your inventory.`)) {
+      try {
+        await deleteInvoiceMutation.mutateAsync(invoice._id || invoice.id || "");
+        toast.success("Invoice deleted and stock restored.");
+      } catch (e) { toast.error("Failed to delete invoice."); }
+    }
+  };
+
+  const removeOrder = async (order: Order) => {
+    if (window.confirm(`Are you sure you want to delete Order ${order.orderNo}?`)) {
+      try {
+        await deleteOrderMutation.mutateAsync(order._id || order.id || "");
+        toast.success("Order deleted.");
+      } catch (e) { toast.error("Failed to delete order."); }
+    }
+  };
+
+  const removeRepair = async (repair: Repair) => {
+    if (window.confirm(`Are you sure you want to delete Repair Ticket ${repair.ticketNo}?`)) {
+      try {
+        await deleteRepairMutation.mutateAsync(repair._id || repair.id || "");
+        toast.success("Repair ticket deleted.");
+      } catch (e) { toast.error("Failed to delete repair ticket."); }
+    }
+  };
+
+  const removeGirvi = async (girvi: Girvi) => {
+    if (window.confirm(`Are you sure you want to delete Loan ${girvi.loanNo}?`)) {
+      try {
+        await deleteGirviMutation.mutateAsync((girvi as any)._id || girvi.id || "");
+        toast.success("Loan record deleted.");
+      } catch (e) { toast.error("Failed to delete loan record."); }
+    }
+  };
+
   const set = <K extends keyof Customer>(k: K, v: Customer[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
@@ -283,6 +335,7 @@ export default function CustomersPage() {
   const [payAmount, setPayAmount] = useState<number | "">("");
   const [payMode, setPayMode] = useState("Cash");
   const [payNote, setPayNote] = useState("");
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
 
   const [manualDueOpen, setManualDueOpen] = useState(false);
   const [manualDue, setManualDue] = useState(defaultManualDue);
@@ -369,6 +422,7 @@ export default function CustomersPage() {
     setPayAmount(due);
     setPayMode("Cash");
     setPayNote("");
+    setPayDate(new Date().toISOString().slice(0, 10));
   };
 
   const submitPayment = async () => {
@@ -380,7 +434,7 @@ export default function CustomersPage() {
         const inv = payModal.item as Invoice;
         const newPaid = (inv.amountPaid || 0) + amt;
         const newDue = Math.max(0, (inv.balanceDue || 0) - amt);
-        const newPayment = { date: new Date().toISOString(), amount: amt, mode: payMode, note: payNote };
+        const newPayment = { date: new Date(payDate).toISOString(), amount: amt, mode: payMode, note: payNote };
         const updatedPayments = [...(inv.payments || []), newPayment];
         const updatedInvoice = await updateInvoiceMutation.mutateAsync({
           id: inv._id || inv.id,
@@ -415,6 +469,24 @@ export default function CustomersPage() {
     }
   };
 
+  const removePayment = async (invoiceNumber: string, paymentDate: string, paymentAmount: number) => {
+    const invoice = custInvoices.find(i => i.number === invoiceNumber);
+    if (!invoice) return;
+
+    if (window.confirm(`Are you sure you want to delete the payment of ${inr(paymentAmount)} from invoice ${invoiceNumber}?`)) {
+      const updatedPayments = (invoice.payments || []).filter(p => !(p.date === paymentDate && p.amount === paymentAmount));
+      const newPaid = updatedPayments.reduce((sum, p) => sum + p.amount, 0);
+      const newDue = invoice.total - newPaid;
+
+      try {
+        await updateInvoiceMutation.mutateAsync({
+          id: invoice._id || invoice.id,
+          body: { ...invoice, payments: updatedPayments, amountPaid: newPaid, balanceDue: newDue }
+        });
+        toast.success("Payment deleted successfully.");
+      } catch (e) { toast.error("Failed to delete payment."); }
+    }
+  };
   const allPayments = custInvoices
     .flatMap(inv => {
       const pmts = [...(inv.payments || [])];
@@ -856,6 +928,9 @@ export default function CustomersPage() {
                                     {(inv.balanceDue || 0) <= 0 && (
                                       <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded text-[10px] font-semibold uppercase inline-block">Paid</span>
                                     )}
+                                    <Button size="icon" variant="ghost" className="w-7 h-7" onClick={() => removeInvoice(inv)} title="Delete Invoice">
+                                      <Trash2 className="w-4 h-4 text-red-500" />
+                                    </Button>
                                   </div>
                                 </td>
                               </tr>
@@ -899,6 +974,7 @@ export default function CustomersPage() {
                                     <th className="w-1/4">Mode</th>
                                     <th className="w-1/4">Note</th>
                                     <th className="text-right px-4 w-1/4">Amount Paid</th>
+                                    <th className="w-12"></th>
                                   </tr>
                                 </thead>
                                 <tbody>
@@ -908,6 +984,11 @@ export default function CustomersPage() {
                                       <td>{p.mode}</td>
                                       <td className="text-muted-foreground">{p.note || "—"}</td>
                                       <td className="text-right px-4 text-green-600 font-medium">{inr(p.amount)}</td>
+                                      <td className="px-2">
+                                        <Button size="icon" variant="ghost" className="w-7 h-7" onClick={() => removePayment(invNo, p.date, p.amount)} title="Delete Payment">
+                                          <Trash2 className="w-4 h-4 text-red-500" />
+                                        </Button>
+                                      </td>
                                     </tr>
                                   ))}
                                 </tbody>
@@ -964,6 +1045,9 @@ export default function CustomersPage() {
                                   <div className="flex justify-end items-center gap-2">
                                     <Button size="sm" variant="ghost" onClick={() => setViewingOrder(o)} title="View Order">
                                       <Eye className="w-4 h-4" />
+                                    </Button>
+                                    <Button size="icon" variant="ghost" className="w-7 h-7" onClick={() => removeOrder(o)} title="Delete Order">
+                                      <Trash2 className="w-4 h-4 text-red-500" />
                                     </Button>
                                   </div>
                                 </td>
@@ -1022,6 +1106,9 @@ export default function CustomersPage() {
                                     <Button size="sm" variant="ghost" onClick={() => setViewingRepair(r)} title="View Repair">
                                       <Eye className="w-4 h-4" />
                                     </Button>
+                                    <Button size="icon" variant="ghost" className="w-7 h-7" onClick={() => removeRepair(r)} title="Delete Repair">
+                                      <Trash2 className="w-4 h-4 text-red-500" />
+                                    </Button>
                                   </div>
                                 </td>
                               </tr>
@@ -1052,6 +1139,7 @@ export default function CustomersPage() {
                               <th className="text-right">Principal</th>
                               <th className="text-right">Interest</th>
                               <th className="text-center px-4">Status</th>
+                              <th className="text-right px-4">Action</th>
                             </tr>
                           </thead>
                           <tbody>
@@ -1069,6 +1157,11 @@ export default function CustomersPage() {
                                       <td className="text-right text-amber-600">{inr(interest)}</td>
                                       <td className="text-center px-4">
                                           <span className={`inline-block px-2 py-1 rounded-full text-xs ${g.status === 'Active' ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-700'}`}>{g.status}</span>
+                                      </td>
+                                      <td className="text-right px-4">
+                                        <Button size="icon" variant="ghost" className="w-7 h-7" onClick={() => removeGirvi(g)} title="Delete Loan">
+                                          <Trash2 className="w-4 h-4 text-red-500" />
+                                        </Button>
                                       </td>
                                   </tr>
                                 )
@@ -1101,6 +1194,9 @@ export default function CustomersPage() {
                 </div>
                 <F label="Payment Amount ₹ *">
                   <Input type="number" value={payAmount} onChange={e => setPayAmount(e.target.value === "" ? "" : Number(e.target.value))} />
+                </F>
+                <F label="Payment Date *">
+                  <Input type="date" value={payDate} onChange={e => setPayDate(e.target.value)} />
                 </F>
                 <F label="Payment Mode">
                   <Select value={payMode} onValueChange={setPayMode}>

@@ -294,6 +294,7 @@ export type MetalRates = {
   updatedAt: string;
   gold24: number;
   gold22: number;
+  gold20: number;
   gold18: number;
   silver: number;
 };

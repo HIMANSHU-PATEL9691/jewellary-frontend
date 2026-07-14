@@ -22,6 +22,7 @@ const defaultRates: MetalRates = {
   updatedAt: new Date().toISOString(),
   gold24: 7850,
   gold22: 7200,
+  gold20: 6540,
   gold18: 5890,
   silver: 98,
 };
@@ -44,6 +45,7 @@ export default function GoldRatesPage() {
         updatedAt: latest.updatedAt ?? new Date().toISOString(),
         gold24: latest.gold24,
         gold22: latest.gold22,
+        gold20: latest.gold20,
         gold18: latest.gold18,
         silver: latest.silver,
       });
@@ -86,6 +88,7 @@ export default function GoldRatesPage() {
         date: formatDate(defaultRates.updatedAt).split(",")[0],
         "24K Gold": defaultRates.gold24,
         "22K Gold": defaultRates.gold22,
+        "20K Gold": defaultRates.gold20,
         "18K Gold": defaultRates.gold18,
         "Silver": defaultRates.silver,
       }];
@@ -96,6 +99,7 @@ export default function GoldRatesPage() {
         date: `${d.getDate().toString().padStart(2, "0")}/${(d.getMonth()+1).toString().padStart(2, "0")}`,
         "24K Gold": r.gold24,
         "22K Gold": r.gold22,
+        "20K Gold": r.gold20,
         "18K Gold": r.gold18,
         "Silver": r.silver,
       };
@@ -110,6 +114,7 @@ export default function GoldRatesPage() {
   const cards = [
     { key: "gold24" as const, label: "24K Gold", tone: "from-yellow-100 to-yellow-50" },
     { key: "gold22" as const, label: "22K Gold", tone: "from-amber-100 to-amber-50" },
+    { key: "gold20" as const, label: "20K Gold", tone: "from-orange-100 to-orange-50" },
     { key: "gold18" as const, label: "18K Gold", tone: "from-orange-100 to-orange-50" },
     { key: "silver" as const, label: "Silver", tone: "from-slate-100 to-slate-50" },
   ];
@@ -173,6 +178,10 @@ export default function GoldRatesPage() {
                     <stop offset="5%" stopColor="#d97706" stopOpacity={0.3}/>
                     <stop offset="95%" stopColor="#d97706" stopOpacity={0}/>
                   </linearGradient>
+                  <linearGradient id="color20k" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.3}/>
+                    <stop offset="95%" stopColor="#f97316" stopOpacity={0}/>
+                  </linearGradient>
                   <linearGradient id="color18k" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#b45309" stopOpacity={0.3}/>
                     <stop offset="95%" stopColor="#b45309" stopOpacity={0}/>
@@ -190,6 +199,7 @@ export default function GoldRatesPage() {
                 <Legend iconType="circle" wrapperStyle={{ fontSize: 13, paddingTop: '16px' }} />
                 <Area type="monotone" dataKey="24K Gold" stroke="#f59e0b" strokeWidth={3} fill="url(#color24k)" dot={chartData.length === 1} activeDot={{ r: 6, strokeWidth: 0, fill: '#f59e0b' }} />
                 <Area type="monotone" dataKey="22K Gold" stroke="#d97706" strokeWidth={3} fill="url(#color22k)" dot={chartData.length === 1} activeDot={{ r: 6, strokeWidth: 0, fill: '#d97706' }} />
+                <Area type="monotone" dataKey="20K Gold" stroke="#f97316" strokeWidth={3} fill="url(#color20k)" dot={chartData.length === 1} activeDot={{ r: 6, strokeWidth: 0, fill: '#f97316' }} />
                 <Area type="monotone" dataKey="18K Gold" stroke="#b45309" strokeWidth={3} fill="url(#color18k)" dot={chartData.length === 1} activeDot={{ r: 6, strokeWidth: 0, fill: '#b45309' }} />
               </AreaChart>
             </ResponsiveContainer>
