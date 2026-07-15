@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { inr, type Girvi, useLocalState, uid } from "@/lib/storage";
-import { calculateCompoundInterest, formatDate, formatCompactIfLarge, useDebounce } from "@/lib/utils";
+import { formatDate, formatCompactIfLarge, useDebounce } from "@/lib/utils";
 import { useApi, useApiMutation } from "@/hooks/useApi";
 import { girviAPI } from "@/lib/api";
 import { Store, Eye, ArrowUpRight, Plus, MapPin, FileText, Phone, Printer, Trash2, Pencil, Search } from "lucide-react";
@@ -62,12 +62,14 @@ function calculateForwardedInterest(girvi: any) {
   }
   if (!girvi.forwardedAmount || !girvi.forwardedInterestPct) return 0;
   
-  const isDaily = girvi.forwardedInterestPeriod === "Daily" || girvi.note?.includes("[FwdIntPeriod:Daily]");
   const P = girvi.forwardedAmount;
   const monthlyRatePct = girvi.forwardedInterestPct;
   const startDate = girvi.forwardedDate || girvi.date;
+  const isDaily = girvi.forwardedInterestPeriod === "Daily" || girvi.note?.includes("[FwdIntPeriod:Daily]");
 
   if (!startDate) return 0;
+
+  const monthlyRate = monthlyRatePct / 100;
 
   if (isDaily) {
     const elapsedDays = getElapsedDays(startDate);
@@ -76,8 +78,20 @@ function calculateForwardedInterest(girvi: any) {
   }
 
   const { months, days } = getElapsedMonthsAndDays(startDate);
-  const totalMonths = months + days / 30;
-  return Math.round(calculateCompoundInterest(P, monthlyRatePct, totalMonths).interest);
+
+  if (months < 12) {
+    const simpleInterest = P * monthlyRate * months;
+    const dailyInterest = (P * monthlyRate * days) / 30;
+    return Math.round(simpleInterest + dailyInterest);
+  } else {
+    const interestAfter12Months = P * monthlyRate * 12;
+    const principalAfter12Months = P + interestAfter12Months;
+    const remainingMonths = months - 12;
+    const amountAfterCompounding = principalAfter12Months * Math.pow(1 + monthlyRate, remainingMonths);
+    const compoundInterest = amountAfterCompounding - principalAfter12Months;
+    const dailyInterest = (amountAfterCompounding * monthlyRate * days) / 30;
+    return Math.round(interestAfter12Months + compoundInterest + dailyInterest);
+  }
 }
 
 export type ForwardedShopProfile = {

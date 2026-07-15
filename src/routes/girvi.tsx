@@ -19,7 +19,7 @@ import { useApi, useApiMutation } from "@/hooks/useApi";
 import { girviAPI, customerAPI } from "@/lib/api";
 import { useMemo, useState } from "react";
 import { Plus, Trash2, Printer, Pencil, Search, Image as ImageIcon, Wallet, Scale, Landmark, TrendingUp } from "lucide-react";
-import { calculateCompoundInterest, formatDate, formatCompactIfLarge } from "@/lib/utils";
+import { formatDate, formatCompactIfLarge } from "@/lib/utils";
 import { toast } from "sonner";
 import { PaymentQr } from "@/components/PaymentQr";
 import { InvoiceTerms, ShopHeader } from "@/components/InvoiceBranding";
@@ -70,6 +70,8 @@ function calculateInterest(girvi: any) {
 
   if (!girvi.date || !P || !monthlyRatePct) return 0;
 
+  const monthlyRate = monthlyRatePct / 100;
+
   if (isDaily) {
     const elapsedDays = getElapsedDays(girvi.date);
     const dailyRate = monthlyRatePct / 100;
@@ -77,8 +79,28 @@ function calculateInterest(girvi: any) {
   }
 
   const { months, days } = getElapsedMonthsAndDays(girvi.date);
-  const totalMonths = months + days / 30;
-  return Math.round(calculateCompoundInterest(P, monthlyRatePct, totalMonths).interest);
+
+  // Rule: Simple interest for the first 12 months.
+  if (months < 12) {
+    const simpleInterest = P * monthlyRate * months;
+    const dailyInterest = (P * monthlyRate * days) / 30;
+    return Math.round(simpleInterest + dailyInterest);
+  } else {
+    // Rule: Calculate interest for the first 12 months (simple).
+    const interestAfter12Months = P * monthlyRate * 12;
+    const principalAfter12Months = P + interestAfter12Months;
+
+    // Rule: Calculate compound interest for the remaining full months.
+    const remainingMonths = months - 12;
+    const amountAfterCompounding = principalAfter12Months * Math.pow(1 + monthlyRate, remainingMonths);
+    const compoundInterest = amountAfterCompounding - principalAfter12Months;
+
+    // Rule: Calculate simple interest for the remaining days on the latest principal.
+    const dailyInterest = (amountAfterCompounding * monthlyRate * days) / 30;
+
+    // Rule: Sum all parts and round the final result.
+    return Math.round(interestAfter12Months + compoundInterest + dailyInterest);
+  }
 }
 
 function isGirviForwardedSettled(girvi: any) {
@@ -110,9 +132,25 @@ function calculateForwardedInterest(girvi: any) {
     return Math.round(Math.pow(1 + dailyRate, elapsedDays) * P - P);
   }
 
+  const monthlyRate = monthlyRatePct / 100;
+
   const { months, days } = getElapsedMonthsAndDays(startDate);
-  const totalMonths = months + days / 30;
-  return Math.round(calculateCompoundInterest(P, monthlyRatePct, totalMonths).interest);
+
+  if (months < 12) {
+    const simpleInterest = P * monthlyRate * months;
+    const dailyInterest = (P * monthlyRate * days) / 30;
+    return Math.round(simpleInterest + dailyInterest);
+  } else {
+    const interestAfter12Months = P * monthlyRate * 12;
+    const principalAfter12Months = P + interestAfter12Months;
+
+    const remainingMonths = months - 12;
+    const compoundInterest = principalAfter12Months * (Math.pow(1 + monthlyRate, remainingMonths) - 1);
+    const amountAfterCompounding = principalAfter12Months + compoundInterest;
+    const dailyInterest = (amountAfterCompounding * monthlyRate * days) / 30;
+
+    return Math.round(interestAfter12Months + compoundInterest + dailyInterest);
+  }
 }
 
 export default function GirviPage() {

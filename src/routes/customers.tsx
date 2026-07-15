@@ -14,7 +14,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useState, useMemo } from "react";
 import { Plus, Trash2, Pencil, Search, Loader2, Eye, Receipt, Wallet, ShoppingBag, UserCheck, Wrench, MessageCircle, Printer, Landmark } from "lucide-react";
-import { calculateCompoundInterest, formatDate, useDebounce } from "@/lib/utils";
+import { formatDate, useDebounce } from "@/lib/utils";
 import { useApi, useApiMutation } from "@/hooks/useApi";
 import { customerAPI, invoicesAPI, ordersAPI, repairsAPI, girviAPI } from "@/lib/api";
 import { inr, calcItem, type Invoice, type Order, type Repair, type Girvi, useLocalState } from "@/lib/storage";
@@ -54,11 +54,13 @@ function getElapsedMonthsAndDays(dateStr: string) {
 }
 
 function calculateInterest(girvi: any) {
-  const isDaily = girvi.interestPeriod === "Daily" || girvi.note?.includes("[IntPeriod:Daily]");
   const P = girvi.loanAmount;
   const monthlyRatePct = girvi.interestPct;
+  const isDaily = girvi.interestPeriod === "Daily" || girvi.note?.includes("[IntPeriod:Daily]");
 
   if (!girvi.date || !P || !monthlyRatePct) return 0;
+
+  const monthlyRate = monthlyRatePct / 100;
 
   if (isDaily) {
     const elapsedDays = getElapsedDays(girvi.date);
@@ -67,8 +69,20 @@ function calculateInterest(girvi: any) {
   }
 
   const { months, days } = getElapsedMonthsAndDays(girvi.date);
-  const totalMonths = months + days / 30;
-  return Math.round(calculateCompoundInterest(P, monthlyRatePct, totalMonths).interest);
+
+  if (months < 12) {
+    const simpleInterest = P * monthlyRate * months;
+    const dailyInterest = (P * monthlyRate * days) / 30;
+    return Math.round(simpleInterest + dailyInterest);
+  } else {
+    const interestAfter12Months = P * monthlyRate * 12;
+    const principalAfter12Months = P + interestAfter12Months;
+    const remainingMonths = months - 12;
+    const amountAfterCompounding = principalAfter12Months * Math.pow(1 + monthlyRate, remainingMonths);
+    const compoundInterest = amountAfterCompounding - principalAfter12Months;
+    const dailyInterest = (amountAfterCompounding * monthlyRate * days) / 30;
+    return Math.round(interestAfter12Months + compoundInterest + dailyInterest);
+  }
 }
 
 interface Customer {
