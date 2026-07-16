@@ -116,9 +116,9 @@ export default function AdvancePage() {
 
   const sorted = [...advances].sort((a, b) => (a.customerName || "").localeCompare(b.customerName || ""));
 
-  const totalPages = Math.ceil(sorted.length / 10) || 1;
+  const totalPages = Math.ceil(sorted.length / 15) || 1;
   const currentPage = Math.min(page, totalPages);
-  const paginated = sorted.slice((currentPage - 1) * 10, currentPage * 10);
+  const paginated = sorted.slice((currentPage - 1) * 15, currentPage * 15);
 
   return (
     <Layout>
@@ -309,7 +309,7 @@ export default function AdvancePage() {
                 </table>
             {totalPages > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t">
-                <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, sorted.length)} of {sorted.length} entries</div>
+                <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, sorted.length)} of {sorted.length} entries</div>
                 <div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Prev</Button>
                   <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Next</Button>

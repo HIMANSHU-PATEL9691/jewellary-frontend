@@ -27,7 +27,8 @@ export default function ExpensesPage() {
   const createMutation = useApiMutation((data: Expense) => expensesAPI.create(data), ["expenses"]);
   const deleteMutation = useApiMutation((id: string) => expensesAPI.delete(id), ["expenses"]);
   const [open, setOpen] = useState(false);
-  const [dateFilter, setDateFilter] = useState<string>("");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
   const [page, setPage] = useState(1);
   const [formDateFocused, setFormDateFocused] = useState(false);
 
@@ -57,26 +58,25 @@ export default function ExpensesPage() {
 
   const filteredExpenses = useMemo(() => {
     let list = expenses;
-    if (dateFilter) {
-      const targetDateStr = new Date(dateFilter).toDateString();
-      list = list.filter(e => new Date(e.date).toDateString() === targetDateStr);
+    if (startDate && endDate) {
+      list = list.filter(e => e.date >= startDate && e.date <= endDate);
     }
     return [...list].sort((a, b) => (a.category || "").localeCompare(b.category || ""));
-  }, [expenses, dateFilter]);
+  }, [expenses, startDate, endDate]);
 
   const byCategory = useMemo(() => {
     const map = new Map<string, number>();
-    const listToGroup = dateFilter ? filteredExpenses : expenses.filter((e) => {
+    const listToGroup = (startDate && endDate) ? filteredExpenses : expenses.filter((e) => {
       const d = new Date(e.date);
       return `${d.getFullYear()}-${d.getMonth()}` === monthKey;
     });
     listToGroup.forEach((e) => map.set(e.category, (map.get(e.category) || 0) + e.amount));
     return [...map.entries()].sort((a, b) => b[1] - a[1]);
-  }, [expenses, filteredExpenses, dateFilter, monthKey]);
+  }, [expenses, filteredExpenses, startDate, endDate, monthKey]);
 
-  const totalPages = Math.ceil(filteredExpenses.length / 10) || 1;
+  const totalPages = Math.ceil(filteredExpenses.length / 15) || 1;
   const currentPage = Math.min(page, totalPages);
-  const paginated = filteredExpenses.slice((currentPage - 1) * 10, currentPage * 10);
+  const paginated = filteredExpenses.slice((currentPage - 1) * 15, currentPage * 15);
 
   async function add() {
     if (!form.amount || !form.description) return;
@@ -90,6 +90,28 @@ export default function ExpensesPage() {
 
   async function remove(id: string) {
     await deleteMutation.mutateAsync(id);
+  }
+
+  const generateExcel = async () => {
+    const XLSX = await import('xlsx');
+    const periodLabel = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_time';
+    const wb = XLSX.utils.book_new();
+
+    const rows: (string | number)[][] = [
+      ["Expenses Report", startDate && endDate ? `From ${formatDate(startDate)} to ${formatDate(endDate)}` : "All Time"],
+      [],
+      ["Date", "Category", "Description", "Payment Mode", "Amount"]
+    ];
+
+    filteredExpenses.forEach((e) => {
+      rows.push([formatDate(e.date), e.category, e.description, e.paymentMode, e.amount]);
+    });
+
+    rows.push([]);
+    rows.push(["TOTAL", "", "", "", filteredExpenses.reduce((s, e) => s + e.amount, 0)]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, "Expenses");
+    XLSX.writeFile(wb, `expenses_report_${periodLabel}.xlsx`);
   }
 
   return (
@@ -170,14 +192,14 @@ export default function ExpensesPage() {
           <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-2">
             <CardTitle className="font-display">Records</CardTitle>
             <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 w-full sm:w-auto">
-              <Input
-                type="date"
-                value={dateFilter}
-                onChange={(e) => setDateFilter(e.target.value)}
-                className="w-full sm:w-40 bg-background h-9"
-              />
-              {dateFilter && (
-                <Button variant="ghost" size="sm" onClick={() => setDateFilter("")} className="h-9 w-full sm:w-auto">
+              <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
+              <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
+              <Button onClick={generateExcel} variant="outline" className="h-9 w-full sm:w-auto" disabled={filteredExpenses.length === 0}>
+                <Plus className="w-4 h-4 mr-2" />
+                Export
+              </Button>
+              {(startDate || endDate) && (
+                <Button variant="ghost" size="sm" onClick={() => { setStartDate(""); setEndDate(""); }} className="h-9 w-full sm:w-auto">
                   Clear
                 </Button>
               )}
@@ -228,7 +250,7 @@ export default function ExpensesPage() {
               </table>
           {totalPages > 1 && (
             <div className="flex items-center justify-between px-4 py-3 border-t">
-              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, filteredExpenses.length)} of {filteredExpenses.length} entries</div>
+              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, filteredExpenses.length)} of {filteredExpenses.length} entries</div>
               <div className="flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Prev</Button>
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Next</Button>

@@ -37,6 +37,8 @@ export default function PurchasesPage() {
   const [open, setOpen] = useState(false);
   const [searchSup, setSearchSup] = useState("");
   const debouncedSearchSup = useDebounce(searchSup, 300);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
   const empty: any = { id: "", type: "GST", billNo: "", date: new Date().toISOString().slice(0,10), supplierId: "", supplierName: "", metal: "Gold", purity: "22K", weight: 0, ratePerGram: 0, makingCharge: 0, gstPct: 3, total: 0, paymentMode: "Cash", note: "" };
   const [form, setForm] = useState<Purchase & { type?: string }>({
@@ -130,19 +132,48 @@ export default function PurchasesPage() {
     }
   };
 
-  const filteredPurchases = useMemo(() => list.filter(p => isOperator ? (p as any).type === "GST" || p.gstPct > 0 : (p as any).type !== "GST" && (!p.gstPct || p.gstPct === 0)), [list, isOperator]);
+  const filteredPurchases = useMemo(() => {
+    let results = list.filter(p => isOperator ? (p as any).type === "GST" || p.gstPct > 0 : (p as any).type !== "GST" && (!p.gstPct || p.gstPct === 0));
+    if (startDate && endDate) {
+      results = results.filter(p => p.date >= startDate && p.date <= endDate);
+    }
+    return results;
+  }, [list, isOperator, startDate, endDate]);
 
   const monthKey = `${new Date().getFullYear()}-${new Date().getMonth()}`;
   const monthTotal = filteredPurchases.filter(p => { const d = new Date(p.date); return `${d.getFullYear()}-${d.getMonth()}` === monthKey; }).reduce((s, p) => s + p.total, 0);
 
-  const totalPages = Math.ceil(filteredPurchases.length / 10) || 1;
+  const totalPages = Math.ceil(filteredPurchases.length / 15) || 1;
   const currentPage = Math.min(page, totalPages);
   const sortedList = [...filteredPurchases].sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || ""));
-  const paginated = sortedList.slice((currentPage - 1) * 10, currentPage * 10);
+  const paginated = sortedList.slice((currentPage - 1) * 15, currentPage * 15);
+
+  const generateExcel = async () => {
+    const XLSX = await import('xlsx');
+    const periodLabel = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_time';
+    const wb = XLSX.utils.book_new();
+
+    const rows: (string | number)[][] = [
+      ["Purchases Report", startDate && endDate ? `From ${formatDate(startDate)} to ${formatDate(endDate)}` : "All Time"],
+      [],
+      ["Bill No", "Date", "Supplier", "Metal", "Purity", "Weight (g)", "Rate/g", "Making Charge", "GST %", "Payment Mode", "Total"]
+    ];
+
+    filteredPurchases.forEach((p) => {
+      rows.push([p.billNo, formatDate(p.date), p.supplierName, p.metal, p.purity || "", p.weight, p.ratePerGram, p.makingCharge, p.gstPct, p.paymentMode, p.total]);
+    });
+
+    rows.push([]);
+    rows.push(["TOTAL", "", "", "", "", filteredPurchases.reduce((s, p) => s + p.weight, 0), "", "", "", "", filteredPurchases.reduce((s, p) => s + p.total, 0)]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, "Purchases");
+
+    XLSX.writeFile(wb, `purchases_report_${periodLabel}.xlsx`);
+  };
 
   return (
     <Layout>
-      <header className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-6">
+      <header className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-4">
         <div><h1 className="text-4xl">Purchases</h1><p className="text-muted-foreground mt-1">Stock & metal purchased from suppliers.</p></div>
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild><Button size="lg" className="w-full sm:w-auto" onClick={() => { setForm({...empty, type: isOperator ? "GST" : "NON-GST", gstPct: isOperator ? 3 : 0}); setSearchSup(""); }}><Plus className="w-4 h-4 mr-2"/>New Purchase</Button></DialogTrigger>
@@ -198,7 +229,7 @@ export default function PurchasesPage() {
                 <select className="w-full h-10 border rounded-md px-3 bg-background" value={form.paymentMode} onChange={e => setForm({...form, paymentMode: e.target.value as Purchase["paymentMode"]})}>
                   {["Cash","UPI","Card","Bank","Credit"].map(m => <option key={m}>{m}</option>)}
                 </select></div>
-              <div className="col-span-2"><Field label="Note" v={form.note || ""} on={v => setForm({...form, note: v})} /></div>
+              <div className="col-span-2"><Field label="Note" v={form.note ?? ""} on={v => setForm({...form, note: v})} /></div>
               <div className="col-span-2 text-right text-sm text-muted-foreground">Total: <span className="font-display text-lg text-foreground ml-2">{inr(calcTotal(form))}</span></div>
             </div>
             <Button onClick={save} className="mt-2" disabled={createMutation.isPending}>{createMutation.isPending ? "Saving..." : "Save"}</Button>
@@ -206,13 +237,24 @@ export default function PurchasesPage() {
         </Dialog>
       </header>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
         <Stat label="Total Purchases" value={filteredPurchases.length} />
         <Stat label="This Month" value={inr(monthTotal)} />
         <Stat label="Suppliers Used" value={new Set(filteredPurchases.map(p => p.supplierName)).size} />
       </div>
 
-      <Card>
+      <div className="flex flex-col sm:flex-row justify-end items-center gap-4 mb-4">
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="bg-background w-full sm:w-auto" />
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="bg-background w-full sm:w-auto" />
+        {(startDate || endDate) && <Button variant="ghost" onClick={() => { setStartDate(""); setEndDate(""); }}>Clear</Button>}
+        <Button onClick={generateExcel} variant="outline" className="w-full sm:w-auto" disabled={filteredPurchases.length === 0}>
+          <ShoppingBag className="w-4 h-4 mr-2" />
+          Export
+        </Button>
+      </div>
+
+
+      <Card className="mt-4">
         <CardHeader><CardTitle className="font-display flex items-center gap-2"><ShoppingBag className="w-5 h-5"/>Purchase Bills</CardTitle></CardHeader>
         <CardContent className="p-0">
           {isLoading ? <p className="text-center text-muted-foreground py-12">Loading purchases...</p> : filteredPurchases.length === 0 ? <p className="text-center text-muted-foreground py-12">No purchases yet.</p> :
@@ -226,7 +268,7 @@ export default function PurchasesPage() {
             </tr>))}</tbody></table>
           {totalPages > 1 && (
             <div className="flex items-center justify-between px-4 py-3 border-t">
-              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, filteredPurchases.length)} of {filteredPurchases.length} entries</div>
+              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, filteredPurchases.length)} of {filteredPurchases.length} entries</div>
               <div className="flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Prev</Button>
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Next</Button>

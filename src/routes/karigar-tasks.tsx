@@ -42,13 +42,13 @@ export default function KarigarTasksPage() {
   const activeOrders = useMemo(() => assignedOrders.filter(o => o.status !== "Delivered" && o.status !== "Cancelled"), [assignedOrders]);
   const repairsWeight = activeRepairs.reduce((sum, r) => sum + (Number(r.itemWeight) || 0), 0);
 
-  const totalPagesR = Math.ceil(assignedRepairs.length / 10) || 1;
+  const totalPagesR = Math.ceil(assignedRepairs.length / 15) || 1;
   const currentPageR = Math.min(pageR, totalPagesR);
-  const paginatedR = assignedRepairs.slice((currentPageR - 1) * 10, currentPageR * 10);
+  const paginatedR = assignedRepairs.slice((currentPageR - 1) * 15, currentPageR * 15);
 
-  const totalPagesO = Math.ceil(assignedOrders.length / 10) || 1;
+  const totalPagesO = Math.ceil(assignedOrders.length / 15) || 1;
   const currentPageO = Math.min(pageO, totalPagesO);
-  const paginatedO = assignedOrders.slice((currentPageO - 1) * 10, currentPageO * 10);
+  const paginatedO = assignedOrders.slice((currentPageO - 1) * 15, currentPageO * 15);
 
   const updateRepairStatus = async (id: string, status: Repair["status"]) => {
     const repair = repairs.find(r => r._id === id || r.id === id);
@@ -151,7 +151,7 @@ export default function KarigarTasksPage() {
                 </div>
             {totalPagesR > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t">
-                <div className="text-xs text-muted-foreground">Showing {(currentPageR - 1) * 10 + 1} to {Math.min(currentPageR * 10, assignedRepairs.length)} of {assignedRepairs.length} entries</div>
+                <div className="text-xs text-muted-foreground">Showing {(currentPageR - 1) * 15 + 1} to {Math.min(currentPageR * 15, assignedRepairs.length)} of {assignedRepairs.length} entries</div>
                 <div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => setPageR(p => Math.max(1, p - 1))} disabled={currentPageR === 1}>Prev</Button>
                   <Button size="sm" variant="outline" onClick={() => setPageR(p => Math.min(totalPagesR, p + 1))} disabled={currentPageR === totalPagesR}>Next</Button>
@@ -187,7 +187,7 @@ export default function KarigarTasksPage() {
                 </div>
             {totalPagesO > 1 && (
               <div className="flex items-center justify-between px-4 py-3 border-t">
-                <div className="text-xs text-muted-foreground">Showing {(currentPageO - 1) * 10 + 1} to {Math.min(currentPageO * 10, assignedOrders.length)} of {assignedOrders.length} entries</div>
+                <div className="text-xs text-muted-foreground">Showing {(currentPageO - 1) * 15 + 1} to {Math.min(currentPageO * 15, assignedOrders.length)} of {assignedOrders.length} entries</div>
                 <div className="flex gap-1">
                   <Button size="sm" variant="outline" onClick={() => setPageO(p => Math.max(1, p - 1))} disabled={currentPageO === 1}>Prev</Button>
                   <Button size="sm" variant="outline" onClick={() => setPageO(p => Math.min(totalPagesO, p + 1))} disabled={currentPageO === totalPagesO}>Next</Button>

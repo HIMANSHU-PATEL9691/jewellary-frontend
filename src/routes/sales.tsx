@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { inr, type Invoice, useLocalState } from "@/lib/storage";
-import { formatDate, useDebounce } from "@/lib/utils";
+import { formatDate, useDebounce, formatDate as formatDateUtil } from "@/lib/utils";
 import { Receipt, Trash2, TrendingUp } from "lucide-react";
 import { useApi, useApiMutation } from "@/hooks/useApi";
 import { invoicesAPI, inventoryAPI } from "@/lib/api";
@@ -24,11 +24,20 @@ export default function SalesPage() {
 
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 300);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
   const [pages, setPages] = useState<Record<number, number>>({});
 
-  const filtered = invoices.filter(i =>
-    (i.number + i.customerName + i.customerMobile + (i.customerAddress || "")).toLowerCase().includes(debouncedQ.toLowerCase())
-  ).sort((a, b) => (a.customerName || "").localeCompare(b.customerName || ""));
+  const filtered = useMemo(() => {
+    let list = invoices.filter(i =>
+      (i.number + i.customerName + i.customerMobile + (i.customerAddress || "")).toLowerCase().includes(debouncedQ.toLowerCase())
+    );
+    if (startDate && endDate) {
+      list = list.filter(i => i.createdAt.slice(0, 10) >= startDate && i.createdAt.slice(0, 10) <= endDate);
+    }
+    return list.sort((a, b) => (a.customerName || "").localeCompare(b.customerName || ""));
+  }, [invoices, debouncedQ, startDate, endDate]);
+
   const total = filtered.reduce((s, i) => s + i.total, 0);
 
   const last30Days = useMemo(() => {
@@ -67,6 +76,29 @@ export default function SalesPage() {
     }
   };
 
+  const generateExcel = async () => {
+    const XLSX = await import('xlsx');
+    const periodLabel = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_time';
+    const wb = XLSX.utils.book_new();
+
+    const rows: (string | number)[][] = [
+      ["Sales Report", startDate && endDate ? `From ${formatDateUtil(startDate)} to ${formatDateUtil(endDate)}` : "All Time"],
+      [],
+      ["Invoice No", "Date", "Customer Name", "Customer Mobile", "Payment Mode", "Total", "Due", "Status"]
+    ];
+
+    filtered.forEach((i) => {
+      rows.push([i.number, formatDate(i.createdAt), i.customerName, i.customerMobile, i.paymentMode, i.total, i.balanceDue || 0, (i.balanceDue || 0) <= 0 ? "Paid" : "Due"]);
+    });
+
+    rows.push([]);
+    rows.push(["TOTAL", "", "", "", "", total, filtered.reduce((s, i) => s + (i.balanceDue || 0), 0), ""]);
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, "Sales");
+
+    XLSX.writeFile(wb, `sales_report_${periodLabel}.xlsx`);
+  };
+
   return (
     <Layout>
       <header className="flex items-end justify-between mb-6">
@@ -97,16 +129,22 @@ export default function SalesPage() {
         </CardContent>
       </Card>
 
-      <div className="flex justify-end mb-4">
-        <Input placeholder="Search invoice, customer, or address" value={q} onChange={e => setQ(e.target.value)} className="max-w-xs bg-background" />
+      <div className="flex flex-col sm:flex-row justify-end items-center gap-4 mb-4">
+        <Input type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="bg-background w-full sm:w-auto" />
+        <Input type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="bg-background w-full sm:w-auto" />
+        <Input placeholder="Search invoice, customer, or address" value={q} onChange={e => setQ(e.target.value)} className="bg-background w-full sm:max-w-xs" />
+        <Button onClick={generateExcel} variant="outline" className="w-full sm:w-auto" disabled={filtered.length === 0}>
+          <Receipt className="w-4 h-4 mr-2" />
+          Export
+        </Button>
       </div>
 
       {[
         { title: isOperator ? "GST Invoice History" : "NON-GST Invoice History", data: filtered }
       ].map((table, index) => {
-        const totalPages = Math.ceil(table.data.length / 10) || 1;
+        const totalPages = Math.ceil(table.data.length / 15) || 1;
         const currentPage = Math.min(pages[index] || 1, totalPages);
-        const paginated = table.data.slice((currentPage - 1) * 10, currentPage * 10);
+        const paginated = table.data.slice((currentPage - 1) * 15, currentPage * 15);
 
         return (
         <Card key={table.title} className="shadow-sm border-border overflow-hidden flex flex-col">
@@ -156,7 +194,7 @@ export default function SalesPage() {
               </table>
               {totalPages > 1 && (
                 <div className="flex items-center justify-between px-4 py-3 border-t border-border">
-                  <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, table.data.length)} of {table.data.length} entries</div>
+                  <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, table.data.length)} of {table.data.length} entries</div>
                   <div className="flex gap-1">
                     <Button size="sm" variant="outline" onClick={() => setPages(p => ({ ...p, [index]: Math.max(1, currentPage - 1) }))} disabled={currentPage === 1}>Prev</Button>
                     <Button size="sm" variant="outline" onClick={() => setPages(p => ({ ...p, [index]: Math.min(totalPages, currentPage + 1) }))} disabled={currentPage === totalPages}>Next</Button>

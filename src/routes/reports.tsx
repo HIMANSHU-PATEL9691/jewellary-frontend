@@ -23,19 +23,22 @@ export default function ReportsPage() {
   const invoices = useMemo(() => allInvoices.filter(i => isOperator ? i.type === "GST" : i.type !== "GST"), [allInvoices, isOperator]);
   const purchases = useMemo(() => allPurchases.filter(p => isOperator ? (p.type === "GST" || p.gstPct > 0) : !(p.type === "GST" || p.gstPct > 0)), [allPurchases, isOperator]);
 
-  const [selectedDate, setSelectedDate] = useState<string>(new Date().toISOString().slice(0, 10));
-  const [dateFocused, setDateFocused] = useState(false);
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+  const [pages, setPages] = useState({
+    invoices: 1,
+    expenses: 1,
+    purchases: 1,
+  });
 
-  const targetDateStr = useMemo(() => new Date(selectedDate).toDateString(), [selectedDate]);
-
-  const dailyInvoices = useMemo(() => invoices.filter((i) => new Date(i.createdAt).toDateString() === targetDateStr).sort((a, b) => (a.customerName || "").localeCompare(b.customerName || "")), [invoices, targetDateStr]);
-  const dailyExpenses = useMemo(() => expenses.filter((e) => new Date(e.date).toDateString() === targetDateStr).sort((a, b) => (a.category || "").localeCompare(b.category || "")), [expenses, targetDateStr]);
-  const dailyPurchases = useMemo(() => purchases.filter((p) => new Date(p.date).toDateString() === targetDateStr).sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || "")), [purchases, targetDateStr]);
+  const dailyInvoices = useMemo(() => (startDate && endDate) ? invoices.filter((i) => i.createdAt.slice(0, 10) >= startDate && i.createdAt.slice(0, 10) <= endDate).sort((a, b) => (a.customerName || "").localeCompare(b.customerName || "")) : invoices, [invoices, startDate, endDate]);
+  const dailyExpenses = useMemo(() => (startDate && endDate) ? expenses.filter((e) => e.date >= startDate && e.date <= endDate).sort((a, b) => (a.category || "").localeCompare(b.category || "")) : expenses, [expenses, startDate, endDate]);
+  const dailyPurchases = useMemo(() => (startDate && endDate) ? purchases.filter((p) => p.date >= startDate && p.date <= endDate).sort((a, b) => (a.supplierName || "").localeCompare(b.supplierName || "")) : purchases, [purchases, startDate, endDate]);
 
   const monthKey = useMemo(() => {
-    const d = new Date(selectedDate);
+    const d = new Date(endDate || new Date()); // Use end date for month context
     return `${d.getFullYear()}-${d.getMonth()}`;
-  }, [selectedDate]);
+  }, [endDate]);
 
   const monthlyInvoices = useMemo(() => invoices.filter((i) => {
     const d = new Date(i.createdAt);
@@ -84,7 +87,7 @@ export default function ReportsPage() {
 
   const trendData = useMemo(() => {
     const arr = [];
-    const end = new Date(selectedDate);
+    const end = new Date(endDate || new Date());
     for(let i = 14; i >= 0; i--) {
       const d = new Date(end);
       d.setDate(d.getDate() - i);
@@ -94,10 +97,10 @@ export default function ReportsPage() {
       arr.push({ date: `${d.getDate()}/${d.getMonth()+1}`, Income: inc, Expense: exp });
     }
     return arr;
-  }, [selectedDate, invoices, expenses]);
+  }, [endDate, invoices, expenses]);
 
   const pieData = useMemo(() => {
-    const monthStart = new Date(selectedDate);
+    const monthStart = new Date(endDate || new Date());
     monthStart.setDate(1);
     const monthEnd = new Date(monthStart);
     monthEnd.setMonth(monthEnd.getMonth() + 1);
@@ -110,7 +113,7 @@ export default function ReportsPage() {
     const map = new Map<string, number>();
     monthExps.forEach(e => map.set(e.category, (map.get(e.category) || 0) + e.amount));
     return Array.from(map.entries()).map(([name, value]) => ({ name, value })).sort((a,b) => b.value - a.value);
-  }, [selectedDate, expenses]);
+  }, [endDate, expenses]);
   
   const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#f43f5e', '#a855f7', '#ec4899', '#64748b'];
 
@@ -122,7 +125,7 @@ export default function ReportsPage() {
 
   const exportToExcel = () => {
     const rows = [
-      ["Report Date", formatDate(selectedDate)],
+      ["Report Period", startDate && endDate ? `From ${formatDate(startDate)} to ${formatDate(endDate)}` : "All Time"],
       ["Daily Income", stats.dailyIncome],
       ["Daily Expenses", stats.dailyExpenseTotal],
       ["Total Due", stats.totalDue],
@@ -143,7 +146,7 @@ export default function ReportsPage() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement("a");
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `daily_report_${selectedDate}.csv`);
+    link.setAttribute("download", `report_${startDate && endDate ? `${startDate}_to_${endDate}` : 'all_time'}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -158,27 +161,10 @@ export default function ReportsPage() {
         </div>
         <div className="flex flex-col sm:flex-row items-start sm:items-end w-full sm:w-auto gap-4">
           <div className="space-y-1.5 w-full sm:w-auto">
-            <Label className="text-xs">Select Date</Label>
-            {(() => {
-              let displayValue = selectedDate;
-              if (!dateFocused && selectedDate) {
-                const parts = selectedDate.split('-');
-                if (parts.length === 3) {
-                  displayValue = `${parts[2]}/${parts[1]}/${parts[0]}`;
-                }
-              }
-              return (
-                <Input
-                  type={dateFocused ? "date" : "text"}
-                  placeholder="DD/MM/YYYY"
-                  value={displayValue}
-                  onChange={(e: any) => setSelectedDate(e.target.value)}
-                  onFocus={() => setDateFocused(true)}
-                  onBlur={() => setDateFocused(false)}
-                  className="w-full sm:w-48 bg-background"
-                />
-              );
-            })()}
+            <Label className="text-xs">Start Date</Label><Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
+          </div>
+          <div className="space-y-1.5 w-full sm:w-auto">
+            <Label className="text-xs">End Date</Label><Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full sm:w-40 bg-background h-9" />
           </div>
           <Button onClick={exportToExcel} variant="outline" className="h-10 w-full sm:w-auto">
             <Download className="w-4 h-4 mr-2" /> Export CSV
@@ -282,12 +268,12 @@ export default function ReportsPage() {
       
       <Card className="mb-6 bg-sidebar text-sidebar-foreground border-sidebar-border">
         <CardHeader>
-           <CardTitle className="font-display">Summary for {formatDate(selectedDate)}</CardTitle>
+           <CardTitle className="font-display">Summary for {startDate && endDate ? `${formatDate(startDate)} to ${formatDate(endDate)}` : "All Time"}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="text-sm space-y-2">
-             <p>On <strong>{formatDate(selectedDate)}</strong>, you have a daily net revenue of <strong className={stats.net >= 0 ? "text-green-500" : "text-rose-500"}>{inr(stats.net)}</strong> after deducting daily expenses and purchases from daily sales.</p>
-             <p>For the month of <strong>{new Date(selectedDate).toLocaleString('default', { month: 'long', year: 'numeric' })}</strong>, your monthly net revenue is <strong className={stats.monthlyNet >= 0 ? "text-green-500" : "text-rose-500"}>{inr(stats.monthlyNet)}</strong> (Sales - Expenses - Purchases).</p>
+             <p>For the selected period, you have a net revenue of <strong className={stats.net >= 0 ? "text-green-500" : "text-rose-500"}>{inr(stats.net)}</strong> after deducting expenses and purchases from sales. (This may show all-time data if no date is selected).</p>
+             <p>For the month of <strong>{new Date(endDate || new Date()).toLocaleString('default', { month: 'long', year: 'numeric' })}</strong>, your monthly net revenue is <strong className={stats.monthlyNet >= 0 ? "text-green-500" : "text-rose-500"}>{inr(stats.monthlyNet)}</strong> (Sales - Expenses - Purchases).</p>
           </div>
         </CardContent>
       </Card>
@@ -362,16 +348,29 @@ export default function ReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dailyInvoices.map((i) => (
+                    {(() => {
+                      const totalPages = Math.ceil(dailyInvoices.length / 15) || 1;
+                      const currentPage = Math.min(pages.invoices, totalPages);
+                      const paginated = dailyInvoices.slice((currentPage - 1) * 15, currentPage * 15);
+                      return paginated.map((i) => (
                       <tr key={i._id || i.id} className="border-b last:border-0 hover:bg-muted/40">
                         <td className="py-2 font-medium">{i.number}</td>
                         <td>{i.customerName || "Walk-in"}</td>
                         <td>{i.paymentMode}</td>
                         <td className="text-right text-green-600">{inr(i.total)}</td>
                       </tr>
-                    ))}
+                      ));
+                    })()}
                   </tbody>
                 </table>
+                {dailyInvoices.length > 15 && (() => {
+                  const totalPages = Math.ceil(dailyInvoices.length / 15) || 1;
+                  const currentPage = Math.min(pages.invoices, totalPages);
+                  return (<div className="flex items-center justify-between px-4 py-3 border-t">
+                    <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, dailyInvoices.length)} of {dailyInvoices.length} entries</div>
+                    <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, invoices: Math.max(1, p.invoices - 1)}))} disabled={currentPage === 1}>Prev</Button><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, invoices: Math.min(totalPages, p.invoices + 1)}))} disabled={currentPage === totalPages}>Next</Button></div>
+                  </div>);
+                })()}
               </div>
             )}
           </CardContent>
@@ -396,16 +395,29 @@ export default function ReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dailyExpenses.map((e) => (
+                    {(() => {
+                      const totalPages = Math.ceil(dailyExpenses.length / 15) || 1;
+                      const currentPage = Math.min(pages.expenses, totalPages);
+                      const paginated = dailyExpenses.slice((currentPage - 1) * 15, currentPage * 15);
+                      return paginated.map((e) => (
                       <tr key={(e as any)._id || e.id} className="border-b last:border-0 hover:bg-muted/40">
                         <td className="py-2">{e.category}</td>
                         <td>{e.description}</td>
                         <td>{e.paymentMode}</td>
                         <td className="text-right text-rose-600">{inr(e.amount)}</td>
                       </tr>
-                    ))}
+                      ));
+                    })()}
                   </tbody>
                 </table>
+                {dailyExpenses.length > 15 && (() => {
+                  const totalPages = Math.ceil(dailyExpenses.length / 15) || 1;
+                  const currentPage = Math.min(pages.expenses, totalPages);
+                  return (<div className="flex items-center justify-between px-4 py-3 border-t">
+                    <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, dailyExpenses.length)} of {dailyExpenses.length} entries</div>
+                    <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, expenses: Math.max(1, p.expenses - 1)}))} disabled={currentPage === 1}>Prev</Button><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, expenses: Math.min(totalPages, p.expenses + 1)}))} disabled={currentPage === totalPages}>Next</Button></div>
+                  </div>);
+                })()}
               </div>
             )}
           </CardContent>
@@ -429,15 +441,28 @@ export default function ReportsPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {dailyPurchases.map((p) => (
+                    {(() => {
+                      const totalPages = Math.ceil(dailyPurchases.length / 15) || 1;
+                      const currentPage = Math.min(pages.purchases, totalPages);
+                      const paginated = dailyPurchases.slice((currentPage - 1) * 15, currentPage * 15);
+                      return paginated.map((p) => (
                       <tr key={(p as any)._id || p.id} className="border-b last:border-0 hover:bg-muted/40">
                         <td className="py-2">{p.billNo}</td>
                         <td>{p.supplierName}</td>
                         <td className="text-right text-rose-600">{inr(p.total)}</td>
                       </tr>
-                    ))}
+                      ));
+                    })()}
                   </tbody>
                 </table>
+                {dailyPurchases.length > 15 && (() => {
+                  const totalPages = Math.ceil(dailyPurchases.length / 15) || 1;
+                  const currentPage = Math.min(pages.purchases, totalPages);
+                  return (<div className="flex items-center justify-between px-4 py-3 border-t">
+                    <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, dailyPurchases.length)} of {dailyPurchases.length} entries</div>
+                    <div className="flex gap-1"><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, purchases: Math.max(1, p.purchases - 1)}))} disabled={currentPage === 1}>Prev</Button><Button size="sm" variant="outline" onClick={() => setPages(p => ({...p, purchases: Math.min(totalPages, p.purchases + 1)}))} disabled={currentPage === totalPages}>Next</Button></div>
+                  </div>);
+                })()}
               </div>
             )}
           </CardContent>

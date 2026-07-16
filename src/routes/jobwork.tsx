@@ -50,10 +50,10 @@ export default function JobWorkPage() {
   const pending = list.filter(r => r.status !== "Settled").length;
   const issuedG = list.filter(r => r.status !== "Settled").reduce((s, r) => s + r.issuedWeight, 0);
 
-  const totalPages = Math.ceil(list.length / 10) || 1;
+  const totalPages = Math.ceil(list.length / 15) || 1;
   const currentPage = Math.min(page, totalPages);
   const sortedList = [...list].sort((a, b) => (a.karigarName || "").localeCompare(b.karigarName || ""));
-  const paginated = sortedList.slice((currentPage - 1) * 10, currentPage * 10);
+  const paginated = sortedList.slice((currentPage - 1) * 15, currentPage * 15);
 
   return (
     <Layout>
@@ -127,7 +127,7 @@ export default function JobWorkPage() {
             </tr>))}</tbody></table>
           {totalPages > 1 && (
             <div className="flex items-center justify-between px-4 py-3 border-t">
-              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, list.length)} of {list.length} entries</div>
+              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, list.length)} of {list.length} entries</div>
               <div className="flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Prev</Button>
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Next</Button>

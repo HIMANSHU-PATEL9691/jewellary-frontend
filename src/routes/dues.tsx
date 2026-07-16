@@ -6,15 +6,15 @@ import { Input } from "@/components/ui/input";
 import { inr, type Invoice, useLocalState } from "@/lib/storage";
 import { formatDate, useDebounce } from "@/lib/utils";
 import { useApi } from "@/hooks/useApi";
-import { invoicesAPI } from "@/lib/api";
-import { Search, AlertCircle, MessageCircle } from "lucide-react";
+import { invoicesAPI } from "@/lib/api";import { Search, AlertCircle, MessageCircle, Receipt } from "lucide-react";
 
 export default function DuesPage() {
   const [authUser] = useLocalState<any>("ajms.auth", null);
   const { data: allInvoices = [], isLoading } = useApi<Invoice[]>(["invoices"], () => invoicesAPI.getAll());
   const [q, setQ] = useState("");
   const debouncedQ = useDebounce(q, 300);
-  const [dateFilter, setDateFilter] = useState<string>("");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
   const [page, setPage] = useState(1);
 
   const isOperator = authUser?.role === "operator";
@@ -31,17 +31,17 @@ export default function DuesPage() {
           (i.customerAddress || "").toLowerCase().includes(debouncedQ.toLowerCase())
       )
       .filter((i) => {
-        if (!dateFilter) return true;
-        return new Date(i.createdAt).toISOString().slice(0, 10) === dateFilter;
+        if (!startDate || !endDate) return true;
+        return i.createdAt.slice(0, 10) >= startDate && i.createdAt.slice(0, 10) <= endDate;
       })
       .sort((a, b) => (a.customerName || "").localeCompare(b.customerName || ""));
-  }, [invoices, debouncedQ, dateFilter]);
+  }, [invoices, debouncedQ, startDate, endDate]);
 
   const totalDue = dueInvoices.reduce((sum, i) => sum + (i.balanceDue || 0), 0);
 
-  const totalPages = Math.ceil(dueInvoices.length / 10) || 1;
+  const totalPages = Math.ceil(dueInvoices.length / 15) || 1;
   const currentPage = Math.min(page, totalPages);
-  const paginated = dueInvoices.slice((currentPage - 1) * 10, currentPage * 10);
+  const paginated = dueInvoices.slice((currentPage - 1) * 15, currentPage * 15);
 
   const sendWhatsApp = (inv: Invoice) => {
     let phone = inv.customerMobile.replace(/\D/g, "");
@@ -52,6 +52,25 @@ export default function DuesPage() {
     const encoded = encodeURIComponent(message);
     
     window.open(`https://wa.me/${phone}?text=${encoded}`, "_blank");
+  };
+
+  const generateExcel = async () => {
+    const XLSX = await import('xlsx');
+    const periodLabel = startDate && endDate ? `${startDate}_to_${endDate}` : 'all_time';
+    const wb = XLSX.utils.book_new();
+
+    const rows: (string | number)[][] = [
+      ["Dues Report", startDate && endDate ? `From ${formatDate(startDate)} to ${formatDate(endDate)}` : "All Time"],
+      [],
+      ["Invoice No", "Date", "Customer Name", "Customer Mobile", "Total Bill", "Due Amount"]
+    ];
+
+    dueInvoices.forEach((i) => {
+      rows.push([i.number, formatDate(i.createdAt), i.customerName, i.customerMobile, i.total, i.balanceDue || 0]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    XLSX.utils.book_append_sheet(wb, ws, "Dues");
+    XLSX.writeFile(wb, `dues_report_${periodLabel}.xlsx`);
   };
 
   return (
@@ -85,15 +104,15 @@ export default function DuesPage() {
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9 bg-background" placeholder="Search customer, mobile, invoice, or address" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <div className="flex items-center gap-2">
-          <Input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="w-40 bg-background"
-          />
-          {dateFilter && (
-            <Button variant="ghost" onClick={() => setDateFilter("")}>
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className="w-full sm:w-40 bg-background" />
+          <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="w-full sm:w-40 bg-background" />
+          <Button onClick={generateExcel} variant="outline" className="w-full sm:w-auto" disabled={dueInvoices.length === 0}>
+            <Receipt className="w-4 h-4 mr-2" />
+            Export
+          </Button>
+          {(startDate || endDate) && (
+            <Button variant="ghost" onClick={() => { setStartDate(""); setEndDate(""); }}>
               Clear
             </Button>
           )}
@@ -144,7 +163,7 @@ export default function DuesPage() {
               </table>
           {totalPages > 1 && (
             <div className="flex items-center justify-between px-4 py-3 border-t">
-              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 10 + 1} to {Math.min(currentPage * 10, dueInvoices.length)} of {dueInvoices.length} entries</div>
+              <div className="text-xs text-muted-foreground">Showing {(currentPage - 1) * 15 + 1} to {Math.min(currentPage * 15, dueInvoices.length)} of {dueInvoices.length} entries</div>
               <div className="flex gap-1">
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={currentPage === 1}>Prev</Button>
                 <Button size="sm" variant="outline" onClick={() => setPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages}>Next</Button>

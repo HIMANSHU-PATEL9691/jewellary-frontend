@@ -45,7 +45,7 @@ export default function GoldRatesPage() {
         updatedAt: latest.updatedAt ?? new Date().toISOString(),
         gold24: latest.gold24,
         gold22: latest.gold22,
-        gold20: latest.gold20,
+        gold20: latest.gold20, // This was missing
         gold18: latest.gold18,
         silver: latest.silver,
       });
