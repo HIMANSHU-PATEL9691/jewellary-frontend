@@ -18,7 +18,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Trash2, Printer, Receipt, Pencil, Search } from "lucide-react";
+import { Plus, Trash2, Printer, Receipt, Pencil, Search, Calendar, User, Package, X } from "lucide-react";
 import {
   inr,
   calcItem,
@@ -49,15 +49,16 @@ export default function BillingPage() {
   const latestRates = ratesList[0];
   
   const createCustomerMutation = useApiMutation((data: any) => customerAPI.create(data), ["customers"]);
-  const createMutation = useApiMutation((data: any) => invoicesAPI.create(data), ["invoices"]);
-  const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices"]);
-  const updateMutation = useApiMutation((data: { id: string; body: any }) => invoicesAPI.update(data.id, data.body), ["invoices"]);
+  const createMutation = useApiMutation((data: any) => invoicesAPI.create(data), ["invoices", "inventory"]);
+  const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices", "inventory"]);
+  const updateMutation = useApiMutation((data: { id: string; body: any }) => invoicesAPI.update(data.id, data.body), ["invoices", "inventory"]);
 
   // NOTE: date update from table was removed because it was not reliably working.
   // Backend endpoint exists: PUT /api/invoices/:id/date
   // If needed later, re-add with correct mutation options.
   const updateInvoiceDateMutation = useApiMutation(
-    (data: { id: string; createdAt: string }) => invoicesAPI.updateDate(data.id, data.createdAt)
+    (data: { id: string; createdAt: string }) => invoicesAPI.updateDate(data.id, data.createdAt),
+    ["invoices"]
   );
 
   const updateOrderMutation = useApiMutation((data: { id: string; body: any }) => ordersAPI.update(data.id, data.body), ["orders"]);
@@ -76,8 +77,12 @@ export default function BillingPage() {
   const [type, setType] = useState<"GST" | "NON-GST">("GST");
   const [customerId, setCustomerId] = useState<string>("");
   const [searchCust, setSearchCust] = useState("");
+  const [showCustDropdown, setShowCustDropdown] = useState(false);
+  const [custHighlightIndex, setCustHighlightIndex] = useState(-1);
   const debouncedSearchCust = useDebounce(searchCust, 300);
   const [searchProd, setSearchProd] = useState("");
+  const [showProdDropdown, setShowProdDropdown] = useState(false);
+  const [prodHighlightIndex, setProdHighlightIndex] = useState(-1);
   const debouncedSearchProd = useDebounce(searchProd, 300);
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [discount, setDiscount] = useState<number | "">("");
@@ -152,16 +157,16 @@ export default function BillingPage() {
     setItems((prev) => [
       ...prev,
       {
-        productId: p.id || p._id,
+        productId: (p._id || p.id).toString(),
         name: itemName,
         hsnCode: p.hsnCode,
         purity: p.purity,
-        netWeight: 0,
-        grossWeight: 0,
-        stoneWeight: 0,
+        netWeight: Number(p.netWeight || 0),
+        grossWeight: Number(p.grossWeight || p.netWeight || 0),
+        stoneWeight: Number(p.stoneWeight || 0),
         ratePerGram: currentRate,
-        makingCharge: 0,
-        makingChargePct: 0,
+        makingCharge: Number(p.makingCharge || 0),
+        makingChargePct: Number(p.makingChargePct || 0),
         stoneCharge: 0,
         gstPct: p.gstPct,
         qty: 1,
@@ -433,7 +438,13 @@ export default function BillingPage() {
       const { _id, id, grossWeight, stoneWeight, hsnCode, ...rest } = it;
       const gw = grossWeight !== undefined ? grossWeight : rest.netWeight;
       const sw = stoneWeight || 0;
-      return { ...rest, hsnCode, productId: `${rest.productId}__GW_${gw}__SW_${sw}` };
+      return {
+        ...rest,
+        hsnCode,
+        grossWeight: gw,
+        stoneWeight: sw,
+        productId: `${rest.productId}__GW_${gw}__SW_${sw}`
+      };
     });
 
     const newInvoiceDate = new Date(invoiceDate).toISOString();
@@ -512,6 +523,25 @@ export default function BillingPage() {
       toast.error("Failed to save invoice");
     }
   };
+
+  // Global Keyboard Shortcuts (F2 = New Invoice, F8 / Ctrl+S = Save Invoice)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F2" || (e.altKey && e.key.toLowerCase() === "n")) {
+        e.preventDefault();
+        reset();
+        setOpen(true);
+      }
+      if ((e.ctrlKey && e.key.toLowerCase() === "s") || e.key === "F8") {
+        if (open) {
+          e.preventDefault();
+          save();
+        }
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [open, save, reset]);
 
   const removeInvoice = async (invoice: Invoice) => {
     if (window.confirm(`Are you sure you want to delete Invoice ${invoice.number}? This will also add the sold items back to your inventory.`)) {
@@ -638,21 +668,29 @@ export default function BillingPage() {
 
   return (
     <Layout>
-      <header className="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4 mb-6">
+      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
         <div>
           <h1 className="text-4xl">Billing & Invoices</h1>
           <p className="text-muted-foreground mt-1">Manage sales invoices and point-of-sale.</p>
         </div>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="lg" className="w-full sm:w-auto" onClick={() => reset()}>
-              <Plus className="w-4 h-4 mr-2" /> New Invoice
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-[95vw] lg:max-w-5xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-display">{editingId ? "Edit Invoice" : "Create Invoice"}</DialogTitle>
-            </DialogHeader>
+        <div className="flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto">
+          <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+              <Button size="lg" className="w-full sm:w-auto shadow-md" onClick={() => reset()}>
+                <Plus className="w-4 h-4 mr-2" /> New Invoice <span className="ml-2 text-xs opacity-80 font-mono">(F2)</span>
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-[95vw] lg:max-w-5xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
+              <DialogHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
+                <DialogTitle className="text-2xl font-display">{editingId ? "Edit Invoice" : "Create Invoice"}</DialogTitle>
+                <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-md border">
+                  <span className="text-primary font-semibold">⚡ Key Shortcuts:</span>
+                  <span className="font-mono bg-background px-1.5 py-0.5 rounded border">F2 / Alt+N: New</span>
+                  <span className="font-mono bg-background px-1.5 py-0.5 rounded border">↑ ↓ ← →: Arrow Navigate</span>
+                  <span className="font-mono bg-background px-1.5 py-0.5 rounded border">Enter: Select</span>
+                  <span className="font-mono bg-background px-1.5 py-0.5 rounded border">F8 / Ctrl+S: Save</span>
+                </div>
+              </DialogHeader>
             <form className="space-y-6 mt-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
               
               {/* 1. Invoice Details */}
@@ -661,81 +699,192 @@ export default function BillingPage() {
                   <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs">1</span>
                   Invoice Details
                 </h3>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Search Customer</Label>
-                    <Input
-                      className="bg-background"
-                      placeholder="Search name, mobile, or address..."
-                      value={searchCust}
-                      onChange={(e) => {
-                        const v = e.target.value;
-                        setSearchCust(v);
-                        const match = customers.find(
-                          (c) =>
-                            c.mobile === v ||
-                            c.phone === v ||
-                            c.name.toLowerCase() === v.toLowerCase() ||
-                            (c.address || "").toLowerCase().includes(v.toLowerCase())
-                        );
-                        if (match) {
-                          setCustomerId(match._id || match.id);
-                          if (match._id !== customerId && match.id !== customerId) setLinkedOrderId("");
-                        }
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          if (searchCust.trim() !== "") {
-                            const v = searchCust.toLowerCase().trim();
+                    <Label className="text-xs font-medium text-foreground">Search Customer</Label>
+                    <div className="relative">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
+                      <Input
+                        className="pl-9 pr-8 bg-background shadow-sm h-10 focus-visible:ring-primary"
+                        placeholder="Search name, mobile, address..."
+                        value={searchCust}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setSearchCust(v);
+                          setShowCustDropdown(true);
+                          setCustHighlightIndex(-1);
+
+                          if (v.trim() !== "") {
+                            const query = v.toLowerCase().trim();
                             const match = customers.find(
-                              (c) => c.name.toLowerCase().includes(v) || (c.mobile || c.phone || "").includes(v) || (c.address || "").toLowerCase().includes(v)
+                              (c) =>
+                                c.name.toLowerCase().includes(query) ||
+                                (c.mobile || c.phone || "").includes(query) ||
+                                (c.address || "").toLowerCase().includes(query)
                             );
                             if (match) {
                               setCustomerId(match._id || match.id);
                               if (match._id !== customerId && match.id !== customerId) setLinkedOrderId("");
                             }
                           }
-                        }
-                      }}
-                    />
+                        }}
+                        onFocus={() => setShowCustDropdown(true)}
+                        onKeyDown={(e) => {
+                          const query = searchCust.toLowerCase().trim();
+                          const matches = customers.filter(
+                            (c) =>
+                              c.name.toLowerCase().includes(query) ||
+                              (c.mobile || c.phone || "").includes(query) ||
+                              (c.address || "").toLowerCase().includes(query)
+                          );
+
+                          if (e.key === "ArrowDown") {
+                            e.preventDefault();
+                            if (!showCustDropdown) setShowCustDropdown(true);
+                            if (matches.length > 0) {
+                              setCustHighlightIndex((prev) => (prev < matches.length - 1 ? prev + 1 : 0));
+                            }
+                          } else if (e.key === "ArrowUp") {
+                            e.preventDefault();
+                            if (!showCustDropdown) setShowCustDropdown(true);
+                            if (matches.length > 0) {
+                              setCustHighlightIndex((prev) => (prev > 0 ? prev - 1 : matches.length - 1));
+                            }
+                          } else if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (showCustDropdown && custHighlightIndex >= 0 && custHighlightIndex < matches.length) {
+                              const sel = matches[custHighlightIndex];
+                              setCustomerId(sel._id || sel.id);
+                              if (sel._id !== customerId && sel.id !== customerId) setLinkedOrderId("");
+                              setSearchCust(sel.name);
+                              setShowCustDropdown(false);
+                              setCustHighlightIndex(-1);
+                            } else if (searchCust.trim() !== "") {
+                              const match = matches[0];
+                              if (match) {
+                                setCustomerId(match._id || match.id);
+                                if (match._id !== customerId && match.id !== customerId) setLinkedOrderId("");
+                                setSearchCust(match.name);
+                                setShowCustDropdown(false);
+                                setCustHighlightIndex(-1);
+                              }
+                            }
+                          } else if (e.key === "Escape") {
+                            setShowCustDropdown(false);
+                            setCustHighlightIndex(-1);
+                          }
+                        }}
+                      />
+                      {searchCust && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearchCust("");
+                            setShowCustDropdown(false);
+                            setCustHighlightIndex(-1);
+                          }}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+
+                      {/* Live Customer Suggestions Dropdown */}
+                      {showCustDropdown && searchCust.trim() !== "" && (
+                        <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+                          {(() => {
+                            const query = searchCust.toLowerCase().trim();
+                            const matches = customers.filter(
+                              (c) =>
+                                c.name.toLowerCase().includes(query) ||
+                                (c.mobile || c.phone || "").includes(query) ||
+                                (c.address || "").toLowerCase().includes(query)
+                            );
+                            if (matches.length === 0) {
+                              return (
+                                <div className="p-3 text-xs text-muted-foreground text-center">
+                                  No matching customers found
+                                </div>
+                              );
+                            }
+                            return matches.map((c, idx) => {
+                              const isHighlighted = idx === custHighlightIndex;
+                              return (
+                                <button
+                                  key={c._id || c.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setCustomerId(c._id || c.id);
+                                    if (c._id !== customerId && c.id !== customerId) setLinkedOrderId("");
+                                    setSearchCust(c.name);
+                                    setShowCustDropdown(false);
+                                    setCustHighlightIndex(-1);
+                                  }}
+                                  className={`w-full text-left px-3.5 py-2.5 text-xs flex items-center justify-between transition-colors border-b last:border-b-0 ${
+                                    isHighlighted ? "bg-primary/15 text-primary font-bold border-l-4 border-primary" : "hover:bg-accent text-foreground"
+                                  }`}
+                                >
+                                  <div className="truncate">
+                                    <span className="font-semibold">{c.name}</span>
+                                    <span className="text-muted-foreground ml-2">
+                                      · {c.mobile || c.phone || "No phone"}
+                                    </span>
+                                  </div>
+                                  {c.address && (
+                                    <span className="text-[11px] text-muted-foreground ml-2 truncate max-w-[120px]">
+                                      {c.address}
+                                    </span>
+                                  )}
+                                </button>
+                              );
+                            });
+                          })()}
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <div className="space-y-3 md:col-span-2">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs">Customer</Label>
-                      <Select value={customerId} onValueChange={(val) => {
-                        setCustomerId(val);
-                        setLinkedOrderId("");
-                      }}>
-                        <SelectTrigger className="bg-background">
-                          <SelectValue placeholder="Select customer" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="NEW" className="font-semibold text-primary">+ Create New Customer</SelectItem>
-                          {customers
-                            .filter(
-                              (c) =>
-                                c.name.toLowerCase().includes(debouncedSearchCust.toLowerCase()) ||
-                                (c.mobile || c.phone || "").includes(debouncedSearchCust) ||
-                                (c.address || "").toLowerCase().includes(debouncedSearchCust.toLowerCase())
-                            )
-                            .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-                            .map((c) => (
-                              <SelectItem key={c._id || c.id} value={c._id || c.id}>
-                                {c.name} · {c.mobile || (c as any).phone}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div className="space-y-1.5">
-                        <Label className="text-xs">Invoice Date</Label>
-                        <Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value || new Date().toISOString().slice(0, 10))} className="bg-background" />
+                        <Label className="text-xs font-medium text-foreground">Customer</Label>
+                        <Select value={customerId} onValueChange={(val) => {
+                          setCustomerId(val);
+                          setLinkedOrderId("");
+                        }}>
+                          <SelectTrigger className="bg-background shadow-sm h-10">
+                            <div className="flex items-center gap-2 truncate">
+                              <User className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <SelectValue placeholder="Select customer" />
+                            </div>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="NEW" className="font-semibold text-primary">+ Create New Customer</SelectItem>
+                            {customers
+                              .filter(
+                                (c) =>
+                                  c.name.toLowerCase().includes(debouncedSearchCust.toLowerCase()) ||
+                                  (c.mobile || c.phone || "").includes(debouncedSearchCust) ||
+                                  (c.address || "").toLowerCase().includes(debouncedSearchCust.toLowerCase())
+                              )
+                              .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                              .map((c) => (
+                                <SelectItem key={c._id || c.id} value={c._id || c.id}>
+                                  {c.name} · {c.mobile || (c as any).phone}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <Label className="text-xs font-medium text-foreground">Invoice Date</Label>
+                        <div className="relative">
+                          <Input type="date" value={invoiceDate} onChange={e => setInvoiceDate(e.target.value || new Date().toISOString().slice(0, 10))} className="bg-background shadow-sm h-10" />
+                        </div>
                       </div>
                     </div>
+
                     {customerId === "NEW" && (
                       <div className="p-3 rounded-md bg-primary/5 border border-primary/20 text-sm space-y-3 mt-2">
                         <div className="space-y-1.5"><Label className="text-xs">Full Name *</Label><Input value={newCust.name} onChange={e => setNewCust({...newCust, name: e.target.value})} className="h-8 bg-background" /></div>
@@ -856,22 +1005,53 @@ export default function BillingPage() {
                   <span className="w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs">2</span>
                   Items
                 </h3>
-                <div className="flex flex-col sm:flex-row gap-3 w-full items-start sm:items-center">
+                <div className="flex flex-col sm:flex-row gap-3 w-full items-stretch sm:items-center">
+                  {/* Live Search Input with Dropdown Popover */}
+                  <div className="relative flex-1 min-w-[240px]">
+                    <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none" />
                     <Input
-                      placeholder="Type name/barcode & press Enter..."
+                      placeholder="Search name, barcode or HUID (Press Enter)..."
                       value={searchProd}
-                      onChange={(e) => setSearchProd(e.target.value)}
+                      onChange={(e) => {
+                        setSearchProd(e.target.value);
+                        setShowProdDropdown(true);
+                        setProdHighlightIndex(-1);
+                      }}
+                      onFocus={() => setShowProdDropdown(true)}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter") {
+                        const query = searchProd.toLowerCase().trim();
+                        const matches = products.filter(
+                          (p) =>
+                            (p.name || "").toLowerCase().includes(query) ||
+                            (p.barcode || "").toLowerCase().includes(query) ||
+                            (p.huid || "").toLowerCase().includes(query)
+                        );
+
+                        if (e.key === "ArrowDown") {
                           e.preventDefault();
-                          if (searchProd.trim() !== "") {
-                            const query = searchProd.toLowerCase().trim();
-                            const matches = products.filter(
-                              (p) =>
-                                (p.name || "").toLowerCase().includes(query) ||
-                                (p.barcode || "").toLowerCase() === query ||
-                                (p.huid || "").toLowerCase() === query
-                            );
+                          if (!showProdDropdown) setShowProdDropdown(true);
+                          if (matches.length > 0) {
+                            setProdHighlightIndex((prev) => (prev < matches.length - 1 ? prev + 1 : 0));
+                          }
+                        } else if (e.key === "ArrowUp") {
+                          e.preventDefault();
+                          if (!showProdDropdown) setShowProdDropdown(true);
+                          if (matches.length > 0) {
+                            setProdHighlightIndex((prev) => (prev > 0 ? prev - 1 : matches.length - 1));
+                          }
+                        } else if (e.key === "Enter") {
+                          e.preventDefault();
+                          if (showProdDropdown && prodHighlightIndex >= 0 && prodHighlightIndex < matches.length) {
+                            const sel = matches[prodHighlightIndex];
+                            if (sel.stock > 0) {
+                              addProduct(sel._id || sel.id);
+                              setSearchProd("");
+                              setShowProdDropdown(false);
+                              setProdHighlightIndex(-1);
+                            } else {
+                              toast.error("Item is out of stock.");
+                            }
+                          } else if (searchProd.trim() !== "") {
                             if (matches.length > 0) {
                               const exact = matches.find(
                                 (p) =>
@@ -879,56 +1059,136 @@ export default function BillingPage() {
                                   (p.barcode || "").toLowerCase() === query ||
                                   (p.huid || "").toLowerCase() === query
                               );
-                              addProduct((exact || matches[0])._id || (exact || matches[0]).id);
-                              setSearchProd("");
+                              const target = exact || matches[0];
+                              if (target.stock > 0) {
+                                addProduct(target._id || target.id);
+                                setSearchProd("");
+                                setShowProdDropdown(false);
+                                setProdHighlightIndex(-1);
+                              } else {
+                                toast.error("Item is out of stock.");
+                              }
                             } else {
                               toast.error("No product found matching this name or barcode.");
                             }
                           }
+                        } else if (e.key === "Escape") {
+                          setShowProdDropdown(false);
+                          setProdHighlightIndex(-1);
                         }
                       }}
-                      className="bg-background w-full sm:w-64"
+                      className="pl-9 pr-8 bg-background shadow-sm h-10 focus-visible:ring-primary"
                     />
-
-                    <div className="w-full sm:w-64">
-                      <Select
-                        value=""
-                        onValueChange={(val) => {
-                          addProduct(val);
+                    {searchProd && (
+                      <button
+                        type="button"
+                        onClick={() => {
                           setSearchProd("");
+                          setShowProdDropdown(false);
+                          setProdHighlightIndex(-1);
                         }}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                       >
-                        <SelectTrigger className="bg-background w-full sm:w-64">
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+
+                    {/* Live Search Suggestions Menu */}
+                    {showProdDropdown && searchProd.trim() !== "" && (
+                      <div className="absolute z-50 left-0 right-0 top-full mt-1 bg-popover border border-border rounded-lg shadow-xl overflow-hidden max-h-60 overflow-y-auto">
+                        {(() => {
+                          const query = searchProd.toLowerCase().trim();
+                          const matches = products.filter(
+                            (p) =>
+                              (p.name || "").toLowerCase().includes(query) ||
+                              (p.barcode || "").toLowerCase().includes(query) ||
+                              (p.huid || "").toLowerCase().includes(query)
+                          );
+                          if (matches.length === 0) {
+                            return (
+                              <div className="p-3 text-xs text-muted-foreground text-center">
+                                No matching products found
+                              </div>
+                            );
+                          }
+                          return matches.map((p, idx) => {
+                            const isHighlighted = idx === prodHighlightIndex;
+                            return (
+                              <button
+                                key={p._id || p.id}
+                                type="button"
+                                disabled={p.stock <= 0}
+                                onClick={() => {
+                                  addProduct(p._id || p.id);
+                                  setSearchProd("");
+                                  setShowProdDropdown(false);
+                                  setProdHighlightIndex(-1);
+                                }}
+                                className={`w-full text-left px-3.5 py-2.5 text-xs flex items-center justify-between transition-colors disabled:opacity-50 border-b last:border-b-0 ${
+                                  isHighlighted ? "bg-primary/15 text-primary font-bold border-l-4 border-primary" : "hover:bg-accent text-foreground"
+                                }`}
+                              >
+                                <div className="truncate">
+                                  <span className="font-medium text-foreground">{p.name}</span>
+                                  <span className="text-muted-foreground ml-2">
+                                    ({p.barcode || p.huid || p.purity})
+                                  </span>
+                                </div>
+                                <span className="text-[11px] font-semibold ml-2 shrink-0 px-2 py-0.5 rounded bg-muted">
+                                  {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
+                                </span>
+                              </button>
+                            );
+                          });
+                        })()}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="w-full sm:w-60">
+                    <Select
+                      value=""
+                      onValueChange={(val) => {
+                        addProduct(val);
+                        setSearchProd("");
+                        setShowProdDropdown(false);
+                      }}
+                    >
+                      <SelectTrigger className="bg-background shadow-sm h-10">
+                        <div className="flex items-center gap-2 truncate">
+                          <Package className="w-4 h-4 text-muted-foreground shrink-0" />
                           <SelectValue
                             placeholder={
-                              products.length ? "Add product…" : "No products in inventory"
+                              products.length ? "Browse inventory..." : "No products"
                             }
                           />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {products
-                            .filter(
-                              (p) =>
-                                (p.name || "").toLowerCase().includes(debouncedSearchProd.toLowerCase()) ||
-                                (p.barcode || "")
-                                  .toLowerCase()
-                                  .includes(debouncedSearchProd.toLowerCase()) ||
-                                (p.huid || "")
-                                  .toLowerCase()
-                                  .includes(debouncedSearchProd.toLowerCase())
-                            )
-                            .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
-                            .map((p) => (
-                              <SelectItem key={p._id || p.id} value={p._id || p.id} disabled={p.stock <= 0}>
-                                {p.name} · {p.barcode || p.huid || p.purity} · {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                    <Button type="button" variant="secondary" onClick={addCustomItem} className="shrink-0">
-                      <Plus className="w-4 h-4 mr-2" /> Add Custom Item
-                    </Button>
+                        </div>
+                      </SelectTrigger>
+                      <SelectContent>
+                        {products
+                          .filter(
+                            (p) =>
+                              (p.name || "").toLowerCase().includes(debouncedSearchProd.toLowerCase()) ||
+                              (p.barcode || "")
+                                .toLowerCase()
+                                .includes(debouncedSearchProd.toLowerCase()) ||
+                              (p.huid || "")
+                                .toLowerCase()
+                                .includes(debouncedSearchProd.toLowerCase())
+                          )
+                          .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
+                          .map((p) => (
+                            <SelectItem key={p._id || p.id} value={p._id || p.id} disabled={p.stock <= 0}>
+                              {p.name} · {p.barcode || p.huid || p.purity} · {p.stock > 0 ? `${p.stock} in stock` : "Out of stock"}
+                            </SelectItem>
+                          ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <Button type="button" variant="outline" onClick={addCustomItem} className="h-10 shrink-0 border-dashed border-primary/40 text-primary hover:bg-primary/5 shadow-sm">
+                    <Plus className="w-4 h-4 mr-1.5" /> Add Custom Item
+                  </Button>
                     
                     {/* Custom Item Dialog */}
                     <Dialog open={openCustomItemDialog} onOpenChange={setOpenCustomItemDialog}>
@@ -1288,6 +1548,16 @@ export default function BillingPage() {
             </form>
           </DialogContent>
         </Dialog>
+        {/* Keyboard Shortcuts Reference Bar Under Button */}
+        <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 py-1.5 px-3 rounded-lg bg-primary/5 border border-primary/20 text-xs font-medium text-foreground w-full sm:w-auto shadow-2xs">
+          <span className="text-primary font-bold mr-1 flex items-center gap-1">⚡ Keyboard Shortcuts:</span>
+          <span className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] shadow-2xs"><kbd className="font-semibold text-primary">F2</kbd> / <kbd className="font-semibold text-primary">Alt+N</kbd> New Invoice</span>
+          <span className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] shadow-2xs"><kbd className="font-semibold text-primary">↑ ↓ ← →</kbd> Arrow Navigate</span>
+          <span className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] shadow-2xs"><kbd className="font-semibold text-primary">Enter</kbd> Select Item</span>
+          <span className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] shadow-2xs"><kbd className="font-semibold text-primary">F8</kbd> / <kbd className="font-semibold text-primary">Ctrl+S</kbd> Save Invoice</span>
+          <span className="px-2 py-0.5 rounded bg-background border border-border font-mono text-[11px] shadow-2xs"><kbd className="font-semibold text-primary">Esc</kbd> Close</span>
+        </div>
+        </div>
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -1414,7 +1684,7 @@ export default function BillingPage() {
                             </Button>
 
                             <Button size="icon" variant="ghost" onClick={() => openDateEditor(i)} title="Edit Invoice Date">
-                              <Receipt className="w-4 h-4 text-muted-foreground hover:text-primary" />
+                              <Calendar className="w-4 h-4 text-muted-foreground hover:text-primary" />
                             </Button>
 
                             <Button size="icon" variant="ghost" onClick={() => removeInvoice(i)}>

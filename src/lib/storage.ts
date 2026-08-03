@@ -126,6 +126,22 @@ export type Advance = {
   status: "Active" | "Redeemed" | "Cancelled";
 };
 
+export type Scheme = {
+  _id?: string;
+  id?: string;
+  schemeNo: string;
+  date: string;
+  customerName: string;
+  customerMobile?: string;
+  planName: string;
+  monthlyAmount: number;
+  tenureMonths: number;
+  paidMonths: number;
+  totalPaid: number;
+  maturityDate?: string;
+  status: "Active" | "Matured" | "Closed" | "Cancelled";
+};
+
 export type GirviItem = {
   id?: string;
   itemType: "Gold" | "Silver" | "Mixed";

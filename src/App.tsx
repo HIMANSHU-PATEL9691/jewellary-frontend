@@ -27,6 +27,8 @@ const CalculatorPage = React.lazy(() => import("./routes/calculator"));
 const EmployeesPage = React.lazy(() => import("./routes/employees"));
 const GstReportPage = React.lazy(() => import("./routes/gst-report"));
 const CatalogPage = React.lazy(() => import("./routes/catalog"));
+const AdvancesPage = React.lazy(() => import("./routes/advances"));
+const SchemesPage = React.lazy(() => import("./routes/schemes"));
 
 export default function App() {
   // Stores the login state securely in the local storage so it persists on refresh
@@ -79,6 +81,8 @@ export default function App() {
         <Route path="/employees" element={<EmployeesPage />} />
         <Route path="/calculator" element={<CalculatorPage />} />
         <Route path="/gst-report" element={<GstReportPage />} />
+        <Route path="/advances" element={<AdvancesPage />} />
+        <Route path="/schemes" element={<SchemesPage />} />
         <Route path="*" element={<div className="flex min-h-screen items-center justify-center text-2xl font-bold text-muted-foreground">404 - Page Not Found</div>} />
       </Routes>
       </Suspense>

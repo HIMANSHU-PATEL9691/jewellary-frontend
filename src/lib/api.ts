@@ -47,13 +47,24 @@ const apiCall = async (endpoint: string, options: RequestInit = {}) => {
   return data;
 };
 
+const cleanPayload = (data: any) => {
+  if (!data || typeof data !== 'object') return data;
+  const copy = Array.isArray(data) ? [...data] : { ...data };
+  delete copy._id;
+  delete copy.id;
+  delete copy.createdAt;
+  delete copy.updatedAt;
+  delete copy.__v;
+  return copy;
+};
+
 // Customer API
 export const customerAPI = {
   getAll: () => apiCall('/customers'),
   getById: (id: string) => apiCall(`/customers/${id}`),
   create: (data: any) => apiCall('/customers', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: any) =>
-    apiCall(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    apiCall(`/customers/${id}`, { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
   delete: (id: string) => apiCall(`/customers/${id}`, { method: 'DELETE' }),
 };
 
@@ -63,7 +74,7 @@ export const supplierAPI = {
   getById: (id: string) => apiCall(`/suppliers/${id}`),
   create: (data: any) => apiCall('/suppliers', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: any) =>
-    apiCall(`/suppliers/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    apiCall(`/suppliers/${id}`, { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
   delete: (id: string) => apiCall(`/suppliers/${id}`, { method: 'DELETE' }),
 };
 
@@ -73,7 +84,7 @@ export const inventoryAPI = {
   getById: (id: string) => apiCall(`/inventory/${id}`),
   create: (data: any) => apiCall('/inventory', { method: 'POST', body: JSON.stringify(data) }),
   update: (id: string, data: any) =>
-    apiCall(`/inventory/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+    apiCall(`/inventory/${id}`, { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
   delete: (id: string) => apiCall(`/inventory/${id}`, { method: 'DELETE' }),
 };
 

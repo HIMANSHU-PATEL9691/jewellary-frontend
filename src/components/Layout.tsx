@@ -66,6 +66,8 @@ const adminGroups: { title: string; items: NavItem[] }[] = [
   { title: "Finance", items: [
     { to: "/purchases", label: "Purchases", icon: ShoppingBag },
     { to: "/expenses", label: "Expenses", icon: Wallet },
+    { to: "/advances", label: "Advance Payments", icon: Wallet },
+    { to: "/schemes", label: "Gold Schemes", icon: Landmark },
     { to: "/dues", label: "Customer Dues", icon: AlertCircle },
     { to: "/girvi", label: "Girvi (Loans)", icon: Landmark },
     { to: "/forwarded-shops", label: "Forwarded Shops", icon: Store },
