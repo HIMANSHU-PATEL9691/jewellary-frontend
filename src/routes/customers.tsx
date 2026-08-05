@@ -159,12 +159,12 @@ export default function CustomersPage() {
 
   const createInvoiceMutation = useApiMutation(
     (data: any) => invoicesAPI.create(data),
-    ["invoices"]
+    ["invoices", "inventory"]
   );
 
   const deleteInvoiceMutation = useApiMutation(
     (id: string) => invoicesAPI.delete(id),
-    ["invoices"]
+    ["invoices", "inventory"]
   );
   const deleteOrderMutation = useApiMutation(
     (id: string) => ordersAPI.delete(id),
@@ -199,7 +199,7 @@ export default function CustomersPage() {
   // Update Invoice mutation
   const updateInvoiceMutation = useApiMutation(
     (data: { id: string; body: Partial<Invoice> }) => invoicesAPI.update(data.id, data.body),
-    ["invoices"]
+    ["invoices", "inventory"]
   );
 
   // Update Order mutation

@@ -40,7 +40,7 @@ export default function SalesPage() {
   const [authUser] = useLocalState<any>("ajms.auth", null);
   const { data: allInvoices = [] } = useApi<Invoice[]>(["invoices"], () => invoicesAPI.getAll());
   const { data: products = [] } = useApi<any[]>(["inventory"], () => inventoryAPI.getAll());
-  const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices"]);
+  const deleteMutation = useApiMutation((id: string) => invoicesAPI.delete(id), ["invoices", "inventory"]);
   const updateProductMutation = useApiMutation(
     (data: { id: string; body: any }) => inventoryAPI.update(data.id, data.body),
     ["inventory"]
