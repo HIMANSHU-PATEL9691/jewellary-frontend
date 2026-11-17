@@ -22,7 +22,11 @@ import {
   ArrowUpRight,
   Sparkles,
   X,
+  FileText,
+  Eye,
 } from "lucide-react";
+import { ExportInvoicesPdfModal } from "@/components/ExportInvoicesPdfModal";
+import { BatchInvoicePrintModal } from "@/components/BatchInvoicePrintModal";
 import { useApi, useApiMutation } from "@/hooks/useApi";
 import { invoicesAPI, inventoryAPI } from "@/lib/api";
 import { toast } from "sonner";
@@ -57,6 +61,9 @@ export default function SalesPage() {
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [pages, setPages] = useState<Record<number, number>>({});
+  const [exportPdfModalOpen, setExportPdfModalOpen] = useState(false);
+  const [batchPrintInvoices, setBatchPrintInvoices] = useState<Invoice[] | null>(null);
+  const [viewingInvoice, setViewingInvoice] = useState<Invoice | null>(null);
 
   const filtered = useMemo(() => {
     let list = invoices.filter((i) =>
@@ -64,10 +71,11 @@ export default function SalesPage() {
         .toLowerCase()
         .includes(debouncedQ.toLowerCase())
     );
-    if (startDate && endDate) {
-      list = list.filter(
-        (i) => i.createdAt.slice(0, 10) >= startDate && i.createdAt.slice(0, 10) <= endDate
-      );
+    if (startDate) {
+      list = list.filter((i) => (i.createdAt ? i.createdAt.slice(0, 10) >= startDate : true));
+    }
+    if (endDate) {
+      list = list.filter((i) => (i.createdAt ? i.createdAt.slice(0, 10) <= endDate : true));
     }
     return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [invoices, debouncedQ, startDate, endDate]);
@@ -175,7 +183,15 @@ export default function SalesPage() {
             Track customer invoices, payment status, revenue trends, and billing history.
           </p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button
+            variant="outline"
+            onClick={() => setExportPdfModalOpen(true)}
+            disabled={invoices.length === 0}
+            className="gap-2 border-primary/40 hover:border-primary hover:bg-primary/5 text-foreground font-semibold shadow-xs"
+          >
+            <FileText className="w-4 h-4 text-primary" /> Export PDF (GST)
+          </Button>
           <Button variant="outline" onClick={generateExcel} disabled={filtered.length === 0} className="gap-2">
             <Download className="w-4 h-4 text-emerald-600" /> Export Excel
           </Button>
@@ -287,6 +303,8 @@ export default function SalesPage() {
                 value={startDate}
                 onChange={(e) => setStartDate(e.target.value)}
                 className="h-8 bg-background border-none shadow-none text-xs"
+                title="Start Date"
+                aria-label="Start Date"
               />
               <span className="text-xs text-muted-foreground">to</span>
               <Input
@@ -294,6 +312,8 @@ export default function SalesPage() {
                 value={endDate}
                 onChange={(e) => setEndDate(e.target.value)}
                 className="h-8 bg-background border-none shadow-none text-xs"
+                title="End Date"
+                aria-label="End Date"
               />
             </div>
 
@@ -385,7 +405,16 @@ export default function SalesPage() {
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-right">
+                          <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-8 w-8 p-0 text-muted-foreground hover:text-primary hover:bg-primary/10 mr-1"
+                              onClick={() => setViewingInvoice(i)}
+                              title="View / Print Invoice PDF"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Button>
                             <Button
                               size="sm"
                               variant="ghost"
@@ -432,6 +461,37 @@ export default function SalesPage() {
           </Card>
         );
       })}
+
+      {/* Export Invoices to PDF / GST Return Modal */}
+      {exportPdfModalOpen && (
+        <ExportInvoicesPdfModal
+          open={exportPdfModalOpen}
+          onOpenChange={setExportPdfModalOpen}
+          allInvoices={invoices}
+          currentFilteredInvoices={filtered}
+          onOpenBatchPrint={(selected) => setBatchPrintInvoices(selected)}
+        />
+      )}
+
+      {/* Batch Invoices Printable Document View */}
+      {batchPrintInvoices && (
+        <BatchInvoicePrintModal
+          invoices={batchPrintInvoices}
+          title={`Invoices (${batchPrintInvoices[0]?.number || "Start"} to ${
+            batchPrintInvoices[batchPrintInvoices.length - 1]?.number || "End"
+          })`}
+          onClose={() => setBatchPrintInvoices(null)}
+        />
+      )}
+
+      {/* Single Invoice Printable / View Modal */}
+      {viewingInvoice && (
+        <BatchInvoicePrintModal
+          invoices={[viewingInvoice]}
+          title={`Invoice ${viewingInvoice.number}`}
+          onClose={() => setViewingInvoice(null)}
+        />
+      )}
     </Layout>
   );
 }

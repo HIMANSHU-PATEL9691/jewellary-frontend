@@ -236,3 +236,38 @@ export const employeesAPI = {
   update: (id: string, data: any) => apiCall(`/employees/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id: string) => apiCall(`/employees/${id}`, { method: 'DELETE' }),
 };
+
+// Financial Transactions API
+export const transactionsAPI = {
+  getAll: (params?: { startDate?: string; endDate?: string; method?: string; type?: string }) => {
+    let query = '';
+    if (params) {
+      const q = new URLSearchParams();
+      if (params.startDate) q.set('startDate', params.startDate);
+      if (params.endDate) q.set('endDate', params.endDate);
+      if (params.method) q.set('method', params.method);
+      if (params.type) q.set('type', params.type);
+      const str = q.toString();
+      if (str) query = `?${str}`;
+    }
+    return apiCall(`/transactions${query}`);
+  },
+  getById: (id: string) => apiCall(`/transactions/${id}`),
+  create: (data: any) => apiCall('/transactions', { method: 'POST', body: JSON.stringify(cleanPayload(data)) }),
+  update: (id: string, data: any) => apiCall(`/transactions/${id}`, { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
+  delete: (id: string) => apiCall(`/transactions/${id}`, { method: 'DELETE' }),
+};
+
+// Bank Accounts API
+export const bankAccountsAPI = {
+  getAll: () => apiCall('/bank-accounts'),
+  create: (data: any) => apiCall('/bank-accounts', { method: 'POST', body: JSON.stringify(cleanPayload(data)) }),
+  update: (id: string, data: any) => apiCall(`/bank-accounts/${id}`, { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
+  delete: (id: string) => apiCall(`/bank-accounts/${id}`, { method: 'DELETE' }),
+};
+
+// Ledger Settings API
+export const ledgerSettingsAPI = {
+  get: () => apiCall('/ledger-settings'),
+  update: (data: any) => apiCall('/ledger-settings', { method: 'PUT', body: JSON.stringify(cleanPayload(data)) }),
+};

@@ -89,7 +89,14 @@ export default function BillingPage() {
   const [oldGoldAmount, setOldGoldAmount] = useState<number | "">("");
   const [cashAmount, setCashAmount] = useState<number | "">("");
   const [onlineAmount, setOnlineAmount] = useState<number | "">("");
-  const [onlineMode, setOnlineMode] = useState<string>("UPI");
+  const [onlineMode, setOnlineMode] = useState<"UPI" | "Card" | "Bank" | "EMI">("UPI");
+  const [isMultiMode, setIsMultiMode] = useState<boolean>(false);
+  const [multiPayments, setMultiPayments] = useState<{ UPI: number | ""; Card: number | ""; Bank: number | ""; EMI: number | "" }>({
+    UPI: "",
+    Card: "",
+    Bank: "",
+    EMI: "",
+  });
   const [customerSignature, setCustomerSignature] = useState<string>("");
   const [authorizedSignatory, setAuthorizedSignatory] = useState<string>("");
   const [pages, setPages] = useState<Record<number, number>>({});
@@ -303,6 +310,8 @@ export default function BillingPage() {
     setCashAmount("");
     setOnlineAmount("");
     setOnlineMode("UPI");
+    setIsMultiMode(false);
+    setMultiPayments({ UPI: "", Card: "", Bank: "", EMI: "" });
     setCustomerSignature("");
     setAuthorizedSignatory("");
     setLinkedOrderId("");
@@ -348,13 +357,23 @@ export default function BillingPage() {
     let cAmt = 0;
     let oAmt = 0;
     let oMode = "UPI";
+    const multi = { UPI: "" as number | "", Card: "" as number | "", Bank: "" as number | "", EMI: "" as number | "" };
+    let distinctOnlineModes = 0;
 
     if (inv.payments && inv.payments.length > 0) {
       inv.payments.forEach((p: any) => {
-        if (p.mode === "Cash") cAmt += p.amount;
-        else if (p.mode === "Advance" || p.mode === "Order Advance") {
-           // Do not bleed advance amounts into general online amount inputs
-        } else { oAmt += p.amount; oMode = p.mode; }
+        if (p.mode === "Cash") {
+          cAmt += p.amount;
+        } else if (p.mode === "Advance" || p.mode === "Order Advance") {
+          // Do not bleed advance amounts into general online amount inputs
+        } else {
+          oAmt += p.amount;
+          oMode = p.mode;
+          if (p.mode in multi) {
+            multi[p.mode as keyof typeof multi] = (Number(multi[p.mode as keyof typeof multi]) || 0) + p.amount;
+            distinctOnlineModes++;
+          }
+        }
       });
     } else {
       const paid = inv.amountPaid !== undefined ? inv.amountPaid : inv.total;
@@ -369,7 +388,14 @@ export default function BillingPage() {
       setCashAmount(cAmt > 0 ? cAmt : "");
       setOnlineAmount(oAmt > 0 ? oAmt : "");
     }
-    setOnlineMode(oMode);
+    setOnlineMode((["UPI", "Card", "Bank", "EMI"].includes(oMode) ? oMode : "UPI") as any);
+    if (distinctOnlineModes > 1) {
+      setIsMultiMode(true);
+      setMultiPayments(multi);
+    } else {
+      setIsMultiMode(false);
+      setMultiPayments({ UPI: "", Card: "", Bank: "", EMI: "" });
+    }
     
     setCustomerSignature(inv.customerSignature || "");
     setAuthorizedSignatory(inv.authorizedSignatory || "");
@@ -420,20 +446,56 @@ export default function BillingPage() {
 
     const existingInv = editingId ? invoices.find(i => (i._id || i.id) === editingId) : null;
 
+    const newInvoiceDate = invoiceDate ? new Date(invoiceDate).toISOString() : new Date().toISOString();
+
     const cAmt = Number(cashAmount) || 0;
     const oAmt = Number(onlineAmount) || 0;
     const linkedOrder = orders.find(o => (o._id || o.id) === linkedOrderId || `order_${o._id || o.id}` === linkedOrderId);
     const linkedRepair = repairs.find(r => `repair_${r._id || r.id}` === linkedOrderId);
     const orderAdvanceAmount = linkedOrder ? (linkedOrder.advancePaid || 0) : linkedRepair ? (linkedRepair.advance || 0) : 0;
     const advanceNote = linkedOrder ? `Order ${linkedOrder.orderNo} Advance` : linkedRepair ? `Repair ${linkedRepair.ticketNo} Advance` : "Advance";
- 
-    let safeActualPaid = cAmt + oAmt + orderAdvanceAmount;
-    let finalPaymentMode = oAmt > (cAmt + orderAdvanceAmount) ? onlineMode : "Cash";
+
     const initialPayment: any[] = [];
- 
-    if (orderAdvanceAmount > 0) initialPayment.push({ date: new Date().toISOString(), amount: orderAdvanceAmount, mode: "Advance", note: advanceNote });
-    if (cAmt > 0) initialPayment.push({ date: new Date().toISOString(), amount: cAmt, mode: "Cash", note: "Initial Cash Payment" });
-    if (oAmt > 0) initialPayment.push({ date: new Date().toISOString(), amount: oAmt, mode: onlineMode, note: `Initial ${onlineMode} Payment` });
+    if (orderAdvanceAmount > 0) {
+      initialPayment.push({ date: newInvoiceDate, amount: orderAdvanceAmount, mode: "Advance", note: advanceNote });
+    }
+    if (cAmt > 0) {
+      initialPayment.push({ date: newInvoiceDate, amount: cAmt, mode: "Cash", note: "Initial Cash Payment" });
+    }
+
+    let totalOnlinePaid = 0;
+    const activeModes: string[] = [];
+    if (cAmt > 0) activeModes.push("Cash");
+
+    if (isMultiMode) {
+      (["UPI", "Card", "Bank", "EMI"] as const).forEach((m) => {
+        const amt = Number(multiPayments[m]) || 0;
+        if (amt > 0) {
+          totalOnlinePaid += amt;
+          activeModes.push(m);
+          initialPayment.push({ date: newInvoiceDate, amount: amt, mode: m, note: `Initial ${m} Payment` });
+        }
+      });
+    } else {
+      if (oAmt > 0) {
+        totalOnlinePaid = oAmt;
+        activeModes.push(onlineMode);
+        initialPayment.push({ date: newInvoiceDate, amount: oAmt, mode: onlineMode, note: `Initial ${onlineMode} Payment` });
+      }
+    }
+
+    let finalPaymentMode: "Cash" | "UPI" | "Card" | "Bank" | "EMI" | "Split" | "Advance" = "Cash";
+    if (activeModes.length > 1) {
+      finalPaymentMode = "Split";
+    } else if (activeModes.length === 1) {
+      finalPaymentMode = activeModes[0] as any;
+    } else if (orderAdvanceAmount > 0) {
+      finalPaymentMode = "Advance";
+    } else {
+      finalPaymentMode = "Cash";
+    }
+
+    const safeActualPaid = cAmt + totalOnlinePaid + orderAdvanceAmount;
     const balanceDue = Math.max(0, totals.gTotal - safeActualPaid);
 
     const cleanItems = items.map((it: any) => {
@@ -449,13 +511,11 @@ export default function BillingPage() {
       };
     });
 
-    const newInvoiceDate = new Date(invoiceDate).toISOString();
-
     let cleanPayments = initialPayment;
     const oldPaid = existingInv?.amountPaid || 0;
     if (existingInv) {
       if (safeActualPaid === oldPaid) {
-        cleanPayments = (existingInv.payments || []).map(p => ({ ...p, date: newInvoiceDate }));
+        cleanPayments = (existingInv.payments || []).map(p => ({ ...p, date: p.date || newInvoiceDate }));
       } else if (Array.isArray(existingInv.payments) && existingInv.payments.length > 0) {
         const oldFirstDate = newInvoiceDate;
         initialPayment.forEach(p => p.date = oldFirstDate);
@@ -1477,29 +1537,89 @@ export default function BillingPage() {
                         <Input type="number" className="w-32 h-8 text-right bg-background" value={cashAmount} onChange={(e) => setCashAmount(e.target.value === "" ? "" : parseFloat(e.target.value) || 0)} placeholder="0" />
                       </div>
                       
-                      <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-2">
-                          <Label className="text-muted-foreground font-normal">Online Amount</Label>
-                          <Select value={onlineMode} onValueChange={setOnlineMode}>
-                            <SelectTrigger className="w-24 h-8 bg-background text-xs">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(["UPI", "Card", "Bank", "EMI"] as const).map((m) => (
-                                <SelectItem key={m} value={m}>{m}</SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                      {!isMultiMode ? (
+                        <>
+                          <div className="flex items-center justify-between gap-4">
+                            <div className="flex items-center gap-2">
+                              <Label className="text-muted-foreground font-normal">Online Amount</Label>
+                              <Select value={onlineMode} onValueChange={(v) => setOnlineMode(v as "UPI" | "Card" | "Bank" | "EMI")}>
+                                <SelectTrigger className="w-24 h-8 bg-background text-xs">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {(["UPI", "Card", "Bank", "EMI"] as const).map((m) => (
+                                    <SelectItem key={m} value={m}>{m}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </div>
+                            <Input type="number" className="w-32 h-8 text-right bg-background" value={onlineAmount} onChange={(e) => setOnlineAmount(e.target.value === "" ? "" : parseFloat(e.target.value) || 0)} placeholder="0" />
+                          </div>
+                          <div className="flex justify-end pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsMultiMode(true);
+                                if (onlineAmount) {
+                                  setMultiPayments({
+                                    UPI: onlineMode === "UPI" ? onlineAmount : "",
+                                    Card: onlineMode === "Card" ? onlineAmount : "",
+                                    Bank: onlineMode === "Bank" ? onlineAmount : "",
+                                    EMI: onlineMode === "EMI" ? onlineAmount : "",
+                                  });
+                                }
+                              }}
+                              className="text-[11px] text-amber-800 hover:text-amber-950 hover:underline flex items-center gap-1 font-medium cursor-pointer"
+                            >
+                              + Split Multiple Modes (UPI + Card + Bank + EMI)
+                            </button>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="space-y-2 p-3 bg-background/80 rounded-lg border border-amber-300/80 shadow-xs">
+                          <div className="flex items-center justify-between border-b pb-1.5">
+                            <span className="text-xs font-semibold text-amber-900">Multi-Mode Split Breakdown</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setIsMultiMode(false);
+                                const totalMulti = (Number(multiPayments.UPI) || 0) + (Number(multiPayments.Card) || 0) + (Number(multiPayments.Bank) || 0) + (Number(multiPayments.EMI) || 0);
+                                if (totalMulti > 0) setOnlineAmount(totalMulti);
+                              }}
+                              className="text-[10px] text-muted-foreground hover:text-foreground underline cursor-pointer"
+                            >
+                              Single Mode
+                            </button>
+                          </div>
+                          {(["UPI", "Card", "Bank", "EMI"] as const).map((m) => (
+                            <div key={m} className="flex items-center justify-between gap-4">
+                              <Label className="text-xs text-muted-foreground font-medium">{m} Amount</Label>
+                              <Input
+                                type="number"
+                                className="w-32 h-7 text-right bg-background text-xs font-medium"
+                                value={multiPayments[m]}
+                                onChange={(e) =>
+                                  setMultiPayments({
+                                    ...multiPayments,
+                                    [m]: e.target.value === "" ? "" : parseFloat(e.target.value) || 0,
+                                  })
+                                }
+                                placeholder="0"
+                              />
+                            </div>
+                          ))}
                         </div>
-                        <Input type="number" className="w-32 h-8 text-right bg-background" value={onlineAmount} onChange={(e) => setOnlineAmount(e.target.value === "" ? "" : parseFloat(e.target.value) || 0)} placeholder="0" />
-                      </div>
+                      )}
 
                       {(() => {
                         let currentPaid = 0;
                         const linkedOrder = orders.find(o => (o._id || o.id) === linkedOrderId || `order_${o._id || o.id}` === linkedOrderId);
                         const linkedRepair = repairs.find(r => `repair_${r._id || r.id}` === linkedOrderId);
                         const orderAdv = linkedOrder ? (linkedOrder.advancePaid || 0) : linkedRepair ? (linkedRepair.advance || 0) : 0;
-                        currentPaid = (Number(cashAmount) || 0) + (Number(onlineAmount) || 0) + orderAdv;
+                        const onlineTotal = isMultiMode
+                          ? (Number(multiPayments.UPI) || 0) + (Number(multiPayments.Card) || 0) + (Number(multiPayments.Bank) || 0) + (Number(multiPayments.EMI) || 0)
+                          : (Number(onlineAmount) || 0);
+                        currentPaid = (Number(cashAmount) || 0) + onlineTotal + orderAdv;
                         const currentDue = Math.max(0, totals.gTotal - currentPaid);
                         return (
                           <Row 
@@ -1943,44 +2063,91 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                   {inv.amountPaid !== undefined && (
                     <>
                       {(() => {
+                        // Aggregate payments by exact mode (Cash, UPI, Card, Bank, EMI, etc.)
+                        const modeTotals: { [mode: string]: number } = {};
+                        let advancePaid = 0;
+
                         if (inv.payments && inv.payments.length > 0) {
-                          const cashPaid = inv.payments.filter((p: any) => p.mode === "Cash").reduce((s: number, p: any) => s + p.amount, 0);
-                          const onlinePaid = inv.payments.filter((p: any) => p.mode !== "Cash" && p.mode !== "Advance" && p.mode !== "Order Advance").reduce((s: number, p: any) => s + p.amount, 0);
-                          const advancePaid = inv.payments.filter((p: any) => p.mode === "Advance" || p.mode === "Order Advance").reduce((s: number, p: any) => s + p.amount, 0);
-                          return (
-                            <>
-                              {advancePaid > 0 && (
-                                <tr className="border-t border-slate-200 text-xs">
-                                  <td className="py-0.5 text-slate-600">Advance Settled</td>
-                                  <td className="py-0.5 text-right font-medium text-green-700">{inr(advancePaid)}</td>
-                                </tr>
-                              )}
-                              {cashPaid > 0 && (
-                                <tr className={advancePaid > 0 ? "text-xs" : "border-t border-slate-200 text-xs"}>
-                                  <td className="py-0.5 text-slate-600">Paid (Cash)</td>
-                                  <td className="py-0.5 text-right font-medium text-green-700">{inr(cashPaid)}</td>
-                                </tr>
-                              )}
-                              {onlinePaid > 0 && (
-                                <tr className={(cashPaid > 0 || advancePaid > 0) ? "text-xs" : "border-t border-slate-200 text-xs"}>
-                                  <td className="py-0.5 text-slate-600">Paid (Online)</td>
-                                  <td className="py-0.5 text-right font-medium text-green-700">{inr(onlinePaid)}</td>
-                                </tr>
-                              )}
-                              {(cashPaid > 0 || onlinePaid > 0 || advancePaid > 0) && (
-                                <tr className="text-xs">
-                                  <td className="py-0.5 font-bold text-slate-800">Total Paid</td>
-                                  <td className="py-0.5 text-right font-bold text-green-700">{inr(inv.amountPaid)}</td>
-                                </tr>
-                              )}
-                            </>
-                          );
+                          inv.payments.forEach((p: any) => {
+                            const amt = Number(p.amount) || 0;
+                            if (amt <= 0) return;
+                            const rawMode = (p.mode || "").trim();
+                            const lower = rawMode.toLowerCase();
+
+                            if (lower === "advance" || lower.includes("advance")) {
+                              advancePaid += amt;
+                            } else {
+                              let cleanMode = "Cash";
+                              if (lower === "cash") cleanMode = "Cash";
+                              else if (lower === "upi" || lower === "gpay" || lower === "phonepe" || lower === "paytm" || lower === "qr") cleanMode = "UPI";
+                              else if (lower === "card" || lower === "debit card" || lower === "credit card") cleanMode = "Card";
+                              else if (lower === "bank" || lower === "neft" || lower === "rtgs" || lower === "imps" || lower === "cheque") cleanMode = "Bank";
+                              else if (lower === "emi" || lower.includes("finance") || lower.includes("loan")) cleanMode = "EMI";
+                              else cleanMode = rawMode || "Other";
+
+                              modeTotals[cleanMode] = (modeTotals[cleanMode] || 0) + amt;
+                            }
+                          });
+                        } else if ((inv.amountPaid || 0) > 0) {
+                          // Fallback for legacy invoices without payments array
+                          const rawMode = (inv.paymentMode || "").trim();
+                          const lower = rawMode.toLowerCase();
+                          let cleanMode = "Cash";
+                          if (lower === "cash") cleanMode = "Cash";
+                          else if (lower === "upi" || lower === "gpay" || lower === "phonepe" || lower === "paytm" || lower === "qr") cleanMode = "UPI";
+                          else if (lower === "card" || lower === "debit card" || lower === "credit card") cleanMode = "Card";
+                          else if (lower === "bank" || lower === "neft" || lower === "rtgs" || lower === "imps" || lower === "cheque") cleanMode = "Bank";
+                          else if (lower === "emi" || lower.includes("finance") || lower.includes("loan")) cleanMode = "EMI";
+                          else if (lower === "advance" || lower.includes("advance")) {
+                            advancePaid = inv.amountPaid || 0;
+                            cleanMode = "";
+                          } else {
+                            cleanMode = rawMode || "Cash";
+                          }
+
+                          if (cleanMode) {
+                            modeTotals[cleanMode] = inv.amountPaid || 0;
+                          }
                         }
+
+                        // Order payment modes: Cash, UPI, Card, Bank, EMI, Others
+                        const modeOrder = ["Cash", "UPI", "Card", "Bank", "EMI"];
+                        const sortedModes = Object.keys(modeTotals).sort((a, b) => {
+                          const idxA = modeOrder.indexOf(a);
+                          const idxB = modeOrder.indexOf(b);
+                          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                          if (idxA !== -1) return -1;
+                          if (idxB !== -1) return 1;
+                          return a.localeCompare(b);
+                        });
+
+                        const distinctModesCount = sortedModes.length;
+                        const hasMultiplePayments = distinctModesCount > 1 || (distinctModesCount >= 1 && advancePaid > 0);
+
                         return (
-                          <tr className="border-t border-slate-200 text-xs">
-                            <td className="py-0.5 text-slate-600">Amount Paid {inv.paymentMode && !inv.paymentMode.includes("+") ? `(${inv.paymentMode})` : ""}</td>
-                            <td className="py-0.5 text-right font-semibold text-green-700">{inr(inv.amountPaid)}</td>
-                          </tr>
+                          <>
+                            {advancePaid > 0 && (
+                              <tr className="border-t border-slate-200 text-xs">
+                                <td className="py-0.5 text-slate-600">Advance Settled</td>
+                                <td className="py-0.5 text-right font-medium text-green-700">{inr(advancePaid)}</td>
+                              </tr>
+                            )}
+                            {sortedModes.map((mode, idx) => (
+                              <tr
+                                key={mode}
+                                className={idx === 0 && advancePaid === 0 ? "border-t border-slate-200 text-xs" : "text-xs"}
+                              >
+                                <td className="py-0.5 text-slate-600">Paid ({mode})</td>
+                                <td className="py-0.5 text-right font-medium text-green-700">{inr(modeTotals[mode])}</td>
+                              </tr>
+                            ))}
+                            {hasMultiplePayments && (
+                              <tr className="text-xs border-t border-slate-200 font-bold">
+                                <td className="py-0.5 text-slate-800">Total Paid</td>
+                                <td className="py-0.5 text-right text-green-700">{inr(inv.amountPaid || 0)}</td>
+                              </tr>
+                            )}
+                          </>
                         );
                       })()}
                       <tr>

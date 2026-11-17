@@ -62,6 +62,8 @@ export type InvoiceItem = {
   grossWeight?: number;
   stoneWeight?: number;
   ratePerGram: number;
+  rate?: number;
+  total?: number;
   makingCharge: number;
   makingChargePct?: number;
   stoneCharge: number;
@@ -76,6 +78,8 @@ export type InvoicePayment = {
   note?: string;
 };
 
+export type InvoicePaymentMode = "Cash" | "UPI" | "Card" | "Bank" | "EMI" | "Split" | "Advance";
+
 export type Invoice = {
   _id?: string;
   id: string;
@@ -88,9 +92,10 @@ export type Invoice = {
   items: InvoiceItem[];
   discount: number;
   oldGoldAmount: number;
-  paymentMode: "Cash" | "UPI" | "Card" | "EMI";
+  paymentMode: InvoicePaymentMode;
   subtotal: number;
   gstAmount: number;
+  tax?: number;
   total: number;
   amountPaid?: number;
   balanceDue?: number;
@@ -109,6 +114,7 @@ export type Expense = {
   description: string;
   amount: number;
   paymentMode: "Cash" | "UPI" | "Card" | "Bank";
+  notes?: string;
 };
 
 export type Advance = {
@@ -291,6 +297,7 @@ export type Order = {
 export type Purchase = {
   _id?: string;
   id: string;
+  type?: "GST" | "NON-GST";
   billNo: string;
   date: string;
   supplierId?: string;
@@ -338,3 +345,52 @@ export function inr(n: number) {
     maximumFractionDigits: 2,
   }).format(n || 0);
 }
+
+export type FinancialTransaction = {
+  _id?: string;
+  id?: string;
+  transactionId: string;
+  type: "IN" | "OUT" | "TRANSFER";
+  method: "Cash" | "UPI" | "Online" | "Bank" | "Cheque";
+  category: string;
+  amount: number;
+  date: string;
+  personName: string;
+  personType?: "Customer" | "Supplier" | "Employee" | "Bank" | "Other";
+  personId?: string;
+  billNumber?: string;
+  bankAccountId?: string;
+  bankAccountName?: string;
+  targetBankAccountId?: string;
+  targetBankAccountName?: string;
+  transferType?: "Cash to Bank" | "Bank to Cash" | "Bank to Bank" | "Cash to Online";
+  isInternalTransfer: boolean;
+  referenceNo?: string;
+  description?: string;
+  attachmentUrl?: string;
+  sourceModule: "Manual" | "Sales" | "Purchase" | "Expense" | "Order" | "Repair" | "Girvi" | "Advance";
+  sourceId?: string;
+  isDeleted?: boolean;
+  createdAt?: string;
+};
+
+export type BankAccount = {
+  _id?: string;
+  id?: string;
+  accountName: string;
+  accountNumber: string;
+  bankName: string;
+  ifscCode?: string;
+  branch?: string;
+  openingBalance: number;
+  isActive: boolean;
+};
+
+export type LedgerSettings = {
+  _id?: string;
+  id?: string;
+  cashOpeningBalance: number;
+  onlineOpeningBalance: number;
+  customCategories: string[];
+};
+

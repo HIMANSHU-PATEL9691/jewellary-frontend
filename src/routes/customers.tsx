@@ -1458,44 +1458,88 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                   {inv.amountPaid !== undefined && (
                     <>
                       {(() => {
+                        const modeTotals: { [mode: string]: number } = {};
+                        let advancePaid = 0;
+
                         if (inv.payments && inv.payments.length > 0) {
-                          const cashPaid = inv.payments.filter((p: any) => p.mode === "Cash").reduce((s: number, p: any) => s + p.amount, 0);
-                        const onlinePaid = inv.payments.filter((p: any) => p.mode !== "Cash" && p.mode !== "Advance" && p.mode !== "Order Advance").reduce((s: number, p: any) => s + p.amount, 0);
-                        const advancePaid = inv.payments.filter((p: any) => p.mode === "Advance" || p.mode === "Order Advance").reduce((s: number, p: any) => s + p.amount, 0);
-                          return (
-                            <>
+                          inv.payments.forEach((p: any) => {
+                            const amt = Number(p.amount) || 0;
+                            if (amt <= 0) return;
+                            const rawMode = (p.mode || "").trim();
+                            const lower = rawMode.toLowerCase();
+
+                            if (lower === "advance" || lower.includes("advance")) {
+                              advancePaid += amt;
+                            } else {
+                              let cleanMode = "Cash";
+                              if (lower === "cash") cleanMode = "Cash";
+                              else if (lower === "upi" || lower === "gpay" || lower === "phonepe" || lower === "paytm" || lower === "qr") cleanMode = "UPI";
+                              else if (lower === "card" || lower === "debit card" || lower === "credit card") cleanMode = "Card";
+                              else if (lower === "bank" || lower === "neft" || lower === "rtgs" || lower === "imps" || lower === "cheque") cleanMode = "Bank";
+                              else if (lower === "emi" || lower.includes("finance") || lower.includes("loan")) cleanMode = "EMI";
+                              else cleanMode = rawMode || "Other";
+
+                              modeTotals[cleanMode] = (modeTotals[cleanMode] || 0) + amt;
+                            }
+                          });
+                        } else if ((inv.amountPaid || 0) > 0) {
+                          const rawMode = (inv.paymentMode || "").trim();
+                          const lower = rawMode.toLowerCase();
+                          let cleanMode = "Cash";
+                          if (lower === "cash") cleanMode = "Cash";
+                          else if (lower === "upi" || lower === "gpay" || lower === "phonepe" || lower === "paytm" || lower === "qr") cleanMode = "UPI";
+                          else if (lower === "card" || lower === "debit card" || lower === "credit card") cleanMode = "Card";
+                          else if (lower === "bank" || lower === "neft" || lower === "rtgs" || lower === "imps" || lower === "cheque") cleanMode = "Bank";
+                          else if (lower === "emi" || lower.includes("finance") || lower.includes("loan")) cleanMode = "EMI";
+                          else if (lower === "advance" || lower.includes("advance")) {
+                            advancePaid = inv.amountPaid || 0;
+                            cleanMode = "";
+                          } else {
+                            cleanMode = rawMode || "Cash";
+                          }
+
+                          if (cleanMode) {
+                            modeTotals[cleanMode] = inv.amountPaid || 0;
+                          }
+                        }
+
+                        const modeOrder = ["Cash", "UPI", "Card", "Bank", "EMI"];
+                        const sortedModes = Object.keys(modeTotals).sort((a, b) => {
+                          const idxA = modeOrder.indexOf(a);
+                          const idxB = modeOrder.indexOf(b);
+                          if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+                          if (idxA !== -1) return -1;
+                          if (idxB !== -1) return 1;
+                          return a.localeCompare(b);
+                        });
+
+                        const distinctModesCount = sortedModes.length;
+                        const hasMultiplePayments = distinctModesCount > 1 || (distinctModesCount >= 1 && advancePaid > 0);
+
+                        return (
+                          <>
                             {advancePaid > 0 && (
                               <tr className="border-t border-slate-200 text-xs">
                                 <td className="py-0.5 text-slate-600">Advance Settled</td>
                                 <td className="py-0.5 text-right font-medium text-green-700">{inr(advancePaid)}</td>
                               </tr>
                             )}
-                              {cashPaid > 0 && (
-                              <tr className={advancePaid > 0 ? "text-xs" : "border-t border-slate-200 text-xs"}>
-                                  <td className="py-0.5 text-slate-600">Paid (Cash)</td>
-                                  <td className="py-0.5 text-right font-medium text-green-700">{inr(cashPaid)}</td>
-                                </tr>
-                              )}
-                              {onlinePaid > 0 && (
-                              <tr className={(cashPaid > 0 || advancePaid > 0) ? "text-xs" : "border-t border-slate-200 text-xs"}>
-                                  <td className="py-0.5 text-slate-600">Paid (Online)</td>
-                                  <td className="py-0.5 text-right font-medium text-green-700">{inr(onlinePaid)}</td>
-                                </tr>
-                              )}
-                            {(cashPaid > 0 || onlinePaid > 0 || advancePaid > 0) && (
-                                <tr className="text-xs">
-                                  <td className="py-0.5 font-bold text-slate-800">Total Paid</td>
-                                  <td className="py-0.5 text-right font-bold text-green-700">{inr(inv.amountPaid)}</td>
-                                </tr>
-                              )}
-                            </>
-                          );
-                        }
-                        return (
-                          <tr className="border-t border-slate-200 text-xs">
-                            <td className="py-0.5 text-slate-600">Amount Paid {inv.paymentMode && !inv.paymentMode.includes("+") ? `(${inv.paymentMode})` : ""}</td>
-                            <td className="py-0.5 text-right font-semibold text-green-700">{inr(inv.amountPaid)}</td>
-                          </tr>
+                            {sortedModes.map((mode, idx) => (
+                              <tr
+                                key={mode}
+                                className={idx === 0 && advancePaid === 0 ? "border-t border-slate-200 text-xs" : "text-xs"}
+                              >
+                                <td className="py-0.5 text-slate-600">Paid ({mode})</td>
+                                <td className="py-0.5 text-right font-medium text-green-700">{inr(modeTotals[mode])}</td>
+                              </tr>
+                            ))}
+                            {hasMultiplePayments && (
+                              <tr className="text-xs border-t border-slate-200 font-bold">
+                                <td className="py-0.5 text-slate-800">Total Paid</td>
+                                <td className="py-0.5 text-right text-green-700">{inr(inv.amountPaid || 0)}</td>
+                              </tr>
+                            )}
+                          </>
                         );
                       })()}
                       <tr>

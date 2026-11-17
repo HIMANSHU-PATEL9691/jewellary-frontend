@@ -76,6 +76,26 @@ const adminGroups: { title: string; items: NavItem[] }[] = [
   ]},
 ];
 
+const routePreloaders: Record<string, () => Promise<any>> = {
+  "/ledger": () => import("../routes/ledger"),
+  "/billing": () => import("../routes/billing"),
+  "/sales": () => import("../routes/sales"),
+  "/purchases": () => import("../routes/purchases"),
+  "/expenses": () => import("../routes/expenses"),
+  "/girvi": () => import("../routes/girvi"),
+  "/inventory": () => import("../routes/inventory"),
+  "/customers": () => import("../routes/customers"),
+  "/reports": () => import("../routes/reports"),
+  "/dues": () => import("../routes/dues"),
+  "/orders": () => import("../routes/orders"),
+  "/repairs": () => import("../routes/repairs"),
+  "/catalog": () => import("../routes/catalog"),
+  "/employees": () => import("../routes/employees"),
+  "/gold-rates": () => import("../routes/gold-rates"),
+  "/advances": () => import("../routes/advances"),
+  "/schemes": () => import("../routes/schemes"),
+};
+
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const authRaw = localStorage.getItem("ajms.auth");
   const authUser = authRaw ? JSON.parse(authRaw) : null;
@@ -128,6 +148,12 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
                     to={n.to}
                     end={n.to === "/"}
                     onClick={onNavigate}
+                    onMouseEnter={() => {
+                      routePreloaders[n.to]?.();
+                    }}
+                    onTouchStart={() => {
+                      routePreloaders[n.to]?.();
+                    }}
                     className={({ isActive }) =>
                       cn(
                         "flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors",
