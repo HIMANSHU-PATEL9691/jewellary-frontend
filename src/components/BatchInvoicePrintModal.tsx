@@ -19,7 +19,7 @@ export function BatchInvoicePrintModal({
   if (!invoices || invoices.length === 0) return null;
 
   return (
-    <div className="fixed inset-0 z-100 bg-black/60 flex flex-col justify-start items-center p-2 sm:p-4 print:p-0 print:bg-white overflow-y-auto pointer-events-auto">
+    <div className="fixed inset-0 z-100 bg-black/60 flex flex-col justify-start items-center p-2 sm:p-4 print:p-0 print:bg-white overflow-y-auto pointer-events-auto print:static print:inset-auto print:block print:w-full print:h-auto print:min-h-0 print:m-0 print:overflow-visible">
       {/* Sticky Top Control Toolbar (Hidden on Print) */}
       <div className="sticky top-2 z-10 w-full max-w-4xl bg-slate-900/90 text-white backdrop-blur-md px-4 py-3 rounded-xl shadow-2xl flex flex-wrap items-center justify-between gap-3 print:hidden mb-4 border border-white/10">
         <div>
@@ -51,29 +51,46 @@ export function BatchInvoicePrintModal({
       </div>
 
       {/* Printable Invoices Container */}
-      <div id="printable-batch-invoices" className="w-full max-w-4xl print:max-w-none text-slate-900">
+      <div id="printable-batch-invoices" className="w-full max-w-4xl print:max-w-none text-slate-900 print:static print:inset-auto print:block print:w-full print:p-0 print:m-0 printable-invoice-modal" data-printable="true">
         <style>{`
           @media print {
             @page {
               size: A4 portrait;
-              margin: 4mm 6mm;
+              margin: 8mm;
+            }
+            ::-webkit-scrollbar {
+              display: none !important;
+              width: 0 !important;
+              height: 0 !important;
+            }
+            * {
+              scrollbar-width: none !important;
+              -ms-overflow-style: none !important;
             }
             body {
               background: white !important;
               color: black !important;
-              zoom: 0.92;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            .printable-invoice-modal,
+            .printable-invoice-modal *,
+            [data-printable="true"],
+            [data-printable="true"] * {
+              overflow: visible !important;
+              overflow-x: visible !important;
+              overflow-y: visible !important;
+              max-height: none !important;
             }
             .batch-invoice-page {
               page-break-after: always !important;
               break-after: page !important;
               page-break-inside: avoid !important;
               break-inside: avoid !important;
-              min-height: 98vh;
-              display: flex;
-              flex-direction: column;
-              justify-content: space-between;
-              padding: 4mm 2mm !important;
-              margin-bottom: 0 !important;
+              min-height: 0;
+              display: block;
+              padding: 0 !important;
+              margin: 0 !important;
               border: none !important;
               box-shadow: none !important;
             }
@@ -96,7 +113,7 @@ export function BatchInvoicePrintModal({
           return (
             <div
               key={inv._id || inv.id || `${inv.number}-${idx}`}
-              className="batch-invoice-page bg-white w-full rounded-lg shadow-xl print:shadow-none p-6 print:p-2 mb-6 print:mb-0 relative border border-slate-200 print:border-none"
+              className="batch-invoice-page bg-white w-full rounded-lg shadow-xl print:shadow-none p-6 print:p-0 mb-6 print:mb-0 relative border border-slate-200 print:border-none print:m-0"
             >
               <div>
                 {/* Shop Header */}
@@ -144,23 +161,51 @@ export function BatchInvoicePrintModal({
                 </div>
 
                 {/* Items Table */}
-                <div className="overflow-x-auto w-full mb-3">
-                  <table className="w-full text-xs border-collapse border border-slate-300 min-w-150 print:min-w-full">
+                <div className="w-full mb-3 overflow-visible">
+                  <table className="w-full text-xs border-collapse border border-slate-300 table-fixed">
+                    {inv.type === "GST" ? (
+                      <colgroup>
+                        <col className="w-[4%]" />
+                        <col className="w-[22%]" />
+                        <col className="w-[7%]" />
+                        <col className="w-[5%]" />
+                        <col className="w-[9%]" />
+                        <col className="w-[8%]" />
+                        <col className="w-[9%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[5%]" />
+                        <col className="w-[9%]" />
+                      </colgroup>
+                    ) : (
+                      <colgroup>
+                        <col className="w-[4%]" />
+                        <col className="w-[26%]" />
+                        <col className="w-[5%]" />
+                        <col className="w-[9%]" />
+                        <col className="w-[8%]" />
+                        <col className="w-[9%]" />
+                        <col className="w-[12%]" />
+                        <col className="w-[11%]" />
+                        <col className="w-[5%]" />
+                        <col className="w-[11%]" />
+                      </colgroup>
+                    )}
                     <thead className="bg-slate-100 text-slate-700">
                       <tr>
-                        <th className="border border-slate-300 py-1 px-1.5 text-center w-8">#</th>
+                        <th className="border border-slate-300 py-1 px-1 text-center w-8">#</th>
                         <th className="border border-slate-300 py-1 px-1.5 text-left">Description of Goods</th>
                         {inv.type === "GST" && (
-                          <th className="border border-slate-300 py-1 px-1.5 text-center w-14">HSN</th>
+                          <th className="border border-slate-300 py-1 px-1 text-center">HSN</th>
                         )}
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Pcs</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Gross Wt</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Less Wt</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Net Wt</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Rate/g</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Amount</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right">Making (%)</th>
-                        <th className="border border-slate-300 py-1 px-1.5 text-right font-bold">Total</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Pcs</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Gross Wt</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Less Wt</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Net Wt</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Rate/g</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Amount</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right">Making (%)</th>
+                        <th className="border border-slate-300 py-1 px-1 text-right font-bold">Total</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -174,37 +219,52 @@ export function BatchInvoicePrintModal({
                           sw = Number(subParts[1]);
                         }
                         const c = calcItem(it, inv.type === "GST");
-                        const amount = (it.netWeight || 0) * (it.ratePerGram || 0);
+                        const standardAmount = (Number(it.netWeight) || 0) * (Number(it.ratePerGram) || 0);
+
+                        // Safe fallback if netWeight * ratePerGram is 0 but item/invoice has a total (e.g. Manual Due or fixed amount item)
+                        const lineTotal = c.line > 0
+                          ? c.line
+                          : (Number(it.total) || Number(it.rate) || Number((it as any).amount) || (Array.isArray(inv.items) && inv.items.length === 1 ? Number(inv.subtotal || inv.total || 0) : 0));
+
+                        const amount = standardAmount > 0
+                          ? standardAmount
+                          : (lineTotal - (Number(it.makingCharge) || 0) - (Number(it.stoneCharge) || 0));
+
+                        const displayRate = (Number(it.ratePerGram) || 0) > 0
+                          ? Number(it.ratePerGram)
+                          : (Number(it.rate) || 0) > 0
+                          ? Number(it.rate)
+                          : (Number(it.netWeight) || 0) > 0
+                          ? (amount / Number(it.netWeight))
+                          : lineTotal;
 
                         return (
                           <tr key={i} className="border-b border-slate-300 last:border-0 hover:bg-slate-50/50">
-                            <td className="border border-slate-300 py-1 px-1.5 text-center text-slate-500">
+                            <td className="border border-slate-300 py-1 px-1 text-center text-slate-500">
                               {i + 1}
                             </td>
-                            <td className="border border-slate-300 py-1 px-1.5">
+                            <td className="border border-slate-300 py-1 px-1.5 break-words">
                               <div className="font-semibold leading-tight text-slate-900">{it.name}</div>
-                              {it.purity && (
-                                <div className="text-[10px] text-slate-500">Purity: {it.purity}</div>
-                              )}
+                              <div className="text-[10px] text-slate-500">Purity: {it.purity || "-"}</div>
                             </td>
                             {inv.type === "GST" && (
-                              <td className="border border-slate-300 py-1 px-1.5 text-center font-mono text-[11px]">
+                              <td className="border border-slate-300 py-1 px-1 text-center font-mono text-[11px]">
                                 {it.hsnCode || "7113"}
                               </td>
                             )}
-                            <td className="border border-slate-300 py-1 px-1.5 text-right">{it.qty || 1}</td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono">{gw} g</td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono">{sw} g</td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono font-semibold">
-                              {it.netWeight} g
+                            <td className="border border-slate-300 py-1 px-1 text-right">{it.qty || 1}</td>
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono whitespace-nowrap">{gw !== undefined ? `${gw} g` : '0 g'}</td>
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono whitespace-nowrap">{sw ? `${sw} g` : '0 g'}</td>
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono font-semibold whitespace-nowrap">
+                              {it.netWeight !== undefined ? `${it.netWeight} g` : '0 g'}
                             </td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono">
-                              {inr(it.ratePerGram)}
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">
+                              {inr(displayRate)}
                             </td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono">
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">
                               {inr(amount)}
                             </td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-mono">
+                            <td className="border border-slate-300 py-1 px-1 text-right font-mono whitespace-nowrap">
                               {(() => {
                                 const pct =
                                   it.makingChargePct ||
@@ -212,12 +272,12 @@ export function BatchInvoicePrintModal({
                                     ? (it.makingCharge / (it.netWeight * it.ratePerGram)) * 100
                                     : 0);
                                 return pct > 0
-                                  ? `${Number.isInteger(pct) ? pct : pct.toFixed(2)}%`
+                                  ? `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`
                                   : "0%";
                               })()}
                             </td>
-                            <td className="border border-slate-300 py-1 px-1.5 text-right font-bold font-mono">
-                              {inr(c.line)}
+                            <td className="border border-slate-300 py-1 px-1 text-right font-bold font-mono text-[11px] whitespace-nowrap">
+                              {inr(lineTotal)}
                             </td>
                           </tr>
                         );

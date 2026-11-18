@@ -355,14 +355,26 @@ export function generateDetailedInvoicesPdf(
         gw = Number(subParts[0]);
         sw = Number(subParts[1]);
       }
-      const amount = (it.netWeight || 0) * (it.ratePerGram || 0);
+      const standardAmount = (Number(it.netWeight) || 0) * (Number(it.ratePerGram) || 0);
       const making =
         it.makingChargePct ||
         (it.makingCharge > 0 && it.netWeight > 0 && it.ratePerGram > 0
           ? (it.makingCharge / (it.netWeight * it.ratePerGram)) * 100
           : 0);
       const makingStr = making > 0 ? `${Number.isInteger(making) ? making : making.toFixed(1)}%` : "0%";
-      const lineTotal = amount + (it.makingCharge || 0) + (it.stoneCharge || 0);
+      const lineTotal = (standardAmount + (Number(it.makingCharge) || 0) + (Number(it.stoneCharge) || 0)) ||
+        Number(it.total) ||
+        Number(it.rate) ||
+        Number(it.amount) ||
+        (Array.isArray(inv.items) && inv.items.length === 1 ? Number(inv.subtotal || inv.total || 0) : 0);
+      const amount = standardAmount > 0 ? standardAmount : (lineTotal - (Number(it.makingCharge) || 0) - (Number(it.stoneCharge) || 0));
+      const displayRate = (Number(it.ratePerGram) || 0) > 0
+        ? Number(it.ratePerGram)
+        : (Number(it.rate) || 0) > 0
+        ? Number(it.rate)
+        : (Number(it.netWeight) || 0) > 0
+        ? (amount / Number(it.netWeight))
+        : lineTotal;
 
       return [
         (i + 1).toString(),
@@ -372,7 +384,7 @@ export function generateDetailedInvoicesPdf(
         `${gw || 0}g`,
         `${sw || 0}g`,
         `${it.netWeight || 0}g`,
-        formatIndianNumber(it.ratePerGram || 0),
+        formatIndianNumber(displayRate),
         formatIndianNumber(amount),
         makingStr,
         formatIndianNumber(lineTotal),

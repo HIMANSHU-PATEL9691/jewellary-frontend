@@ -1,6 +1,5 @@
-@import "tailwindcss" source(none);
+@import "tailwindcss";
 @import "tw-animate-css";
-@source "../src";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -78,4 +77,166 @@
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   h1, h2, h3 { font-family: var(--font-display); letter-spacing: -0.01em; }
+}
+
+/* ==========================================================================
+   A4 Professional Print Styles
+   Aligns invoices to top of A4 page with standard 8mm margins,
+   eliminating vertical centering, scrollbars, and right-edge clipping.
+   ========================================================================== */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 8mm 8mm 8mm 8mm;
+  }
+
+  /* Completely hide all scrollbars across all browsers and elements in print */
+  ::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* Reset layout constraints so printed page is not clipped or forced to viewport height */
+  #root,
+  .h-dvh,
+  .h-screen,
+  .min-h-screen,
+  .overflow-hidden,
+  .overflow-y-auto,
+  .overflow-x-auto,
+  main,
+  [data-radix-scroll-area-viewport],
+  [data-radix-scroll-area-scrollbar],
+  .max-w-7xl {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  [data-radix-scroll-area-scrollbar] {
+    display: none !important;
+  }
+
+  /* Hide screen-only navigation, sidebar, app header and non-print action controls */
+  aside,
+  header:not(.print-invoice-header),
+  nav,
+  [class*="print:hidden"],
+  [data-no-print="true"] {
+    display: none !important;
+  }
+
+  /* When an invoice or modal dialog is open, hide all non-modal page content so ONLY the invoice prints */
+  body:has(.printable-invoice-modal) aside,
+  body:has(.printable-invoice-modal) nav,
+  body:has(.printable-invoice-modal) header:not(.print-invoice-header),
+  body:has(.printable-invoice-modal) main > div > *:not(:has(.printable-invoice-modal)):not(.printable-invoice-modal),
+  body:has([data-printable="true"]) aside,
+  body:has([data-printable="true"]) nav,
+  body:has([data-printable="true"]) header:not(.print-invoice-header),
+  body:has([data-printable="true"]) main > div > *:not(:has([data-printable="true"])):not([data-printable="true"]) {
+    display: none !important;
+  }
+
+  /* Reset modal overlay in print so invoice starts at top of page, never vertically centered */
+  .fixed.inset-0,
+  div[class*="fixed"][class*="inset-0"] {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+    box-shadow: none !important;
+  }
+
+  /* Reset modal dialog container: strip my-auto, vertical centering, max-width, shadows */
+  .printable-invoice-modal,
+  [data-printable="true"],
+  .fixed.inset-0 > div,
+  div[class*="fixed"][class*="inset-0"] > div {
+    position: static !important;
+    inset: auto !important;
+    top: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+    padding: 0 !important;
+    padding-top: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    overflow-x: visible !important;
+    overflow-y: visible !important;
+  }
+
+  /* Ensure all contents within printable modals expand without scroll containers or clipping */
+  .printable-invoice-modal,
+  .printable-invoice-modal *,
+  [data-printable="true"],
+  [data-printable="true"] * {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  /* Force table borders and backgrounds to print with high fidelity */
+  table {
+    border-collapse: collapse !important;
+    width: 100% !important;
+  }
+
+  th,
+  td {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-break-inside-avoid,
+  [class*="print:break-inside-avoid"] {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

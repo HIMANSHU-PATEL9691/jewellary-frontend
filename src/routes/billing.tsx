@@ -35,6 +35,7 @@ import { invoicesAPI, inventoryAPI, customerAPI, goldRatesAPI, ordersAPI, repair
 import { toast } from "sonner";
 import { PaymentQr } from "@/components/PaymentQr";
 import { InvoiceTerms, ShopHeader } from "@/components/InvoiceBranding";
+import { BillingReportPrintLayout } from "@/components/BillingReportPrintLayout";
 
 export default function BillingPage() {
 
@@ -730,19 +731,30 @@ export default function BillingPage() {
 
   return (
     <Layout>
-      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6">
+      <header className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 print:hidden">
         <div>
           <h1 className="text-4xl">Billing & Invoices</h1>
           <p className="text-muted-foreground mt-1">Manage sales invoices and point-of-sale.</p>
         </div>
         <div className="flex flex-col items-start sm:items-end gap-2 w-full sm:w-auto">
-          <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-              <Button size="lg" className="w-full sm:w-auto shadow-md" onClick={() => reset()}>
-                <Plus className="w-4 h-4 mr-2" /> New Invoice <span className="ml-2 text-xs opacity-80 font-mono">(F2)</span>
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="max-w-[95vw] lg:max-w-5xl max-h-[90vh] overflow-y-auto" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto shadow-xs gap-2 border-border"
+              onClick={() => window.print()}
+              title="Print Billing / Invoice History Report"
+            >
+              <Printer className="w-4 h-4 text-muted-foreground" />
+              Print Report
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+              <DialogTrigger asChild>
+                <Button size="lg" className="w-full sm:w-auto shadow-md" onClick={() => reset()}>
+                  <Plus className="w-4 h-4 mr-2" /> New Invoice <span className="ml-2 text-xs opacity-80 font-mono">(F2)</span>
+                </Button>
+              </DialogTrigger>
+            <DialogContent className="max-w-[95vw] lg:max-w-5xl max-h-[90vh] overflow-y-auto print:hidden" aria-describedby={undefined} onInteractOutside={(e) => e.preventDefault()}>
               <DialogHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b pb-3">
                 <DialogTitle className="text-2xl font-display">{editingId ? "Edit Invoice" : "Create Invoice"}</DialogTitle>
                 <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-muted-foreground bg-muted/60 px-2.5 py-1 rounded-md border">
@@ -1254,7 +1266,7 @@ export default function BillingPage() {
                     
                     {/* Custom Item Dialog */}
                     <Dialog open={openCustomItemDialog} onOpenChange={setOpenCustomItemDialog}>
-                      <DialogContent className="max-w-md">
+                      <DialogContent className="max-w-md print:hidden">
                         <DialogHeader>
                           <DialogTitle>Add Custom Item</DialogTitle>
                         </DialogHeader>
@@ -1670,6 +1682,7 @@ export default function BillingPage() {
             </form>
           </DialogContent>
         </Dialog>
+        </div>
         {/* Keyboard Shortcuts Reference Bar Under Button */}
         <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 py-1.5 px-3 rounded-lg bg-primary/5 border border-primary/20 text-xs font-medium text-foreground w-full sm:w-auto shadow-2xs">
           <span className="text-primary font-bold mr-1 flex items-center gap-1">⚡ Keyboard Shortcuts:</span>
@@ -1682,13 +1695,13 @@ export default function BillingPage() {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 print:hidden">
         <KPI label="Total Invoices" value={roleInvoices.length} />
         <KPI label="Today's Invoices" value={todayInvoices.length} />
         <KPI label="Today's Revenue" value={inr(todayRevenue)} />
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-4 w-full">
+      <div className="flex flex-col sm:flex-row gap-3 mb-4 w-full print:hidden">
         <div className="relative w-full sm:max-w-md">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <Input className="pl-9 w-full bg-background border-border shadow-sm" placeholder="Search invoice, name, mobile, or address..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} />
@@ -1736,11 +1749,23 @@ export default function BillingPage() {
         const paginated = tableData.slice((currentPage - 1) * 25, currentPage * 25);
         
         return (
-        <Card key={title} className={index === 0 ? "mb-6" : ""}>
+        <Card key={title} className={`${index === 0 ? "mb-6" : ""} print:hidden`}>
           <CardHeader className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <CardTitle className="font-display flex items-center gap-2">
-              <Receipt className="w-5 h-5" /> {title}
-            </CardTitle>
+            <div className="flex items-center gap-3">
+              <CardTitle className="font-display flex items-center gap-2">
+                <Receipt className="w-5 h-5" /> {title}
+              </CardTitle>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => window.print()}
+                className="gap-1.5 text-xs h-8 border-border shadow-2xs"
+                title="Print this invoice history report"
+              >
+                <Printer className="w-3.5 h-3.5 text-muted-foreground" />
+                Print
+              </Button>
+            </div>
             {title === "NON-GST Invoice History" && (
               <div className="flex bg-muted/50 p-1 rounded-lg border border-border">
                 <button className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${nonGstFilter === "All" ? "bg-background shadow-sm text-foreground" : "text-muted-foreground hover:text-foreground"}`} onClick={() => setNonGstFilter("All")}>All</button>
@@ -1834,13 +1859,33 @@ export default function BillingPage() {
         </Card>
       )})}
 
+      {/* Dedicated Print Report Layout (Visible strictly when printing and not viewing an individual invoice modal) */}
+      {!viewing && (
+        <BillingReportPrintLayout
+          invoices={isOperator ? gstInvoices : nonGstInvoices}
+          title={
+            isOperator
+              ? "GST Invoice History"
+              : nonGstFilter === "All"
+              ? "Billing / Invoice History"
+              : nonGstFilter === "INV"
+              ? "Sales Invoices History"
+              : "Manual Due Invoices"
+          }
+          startDate={startDate}
+          endDate={endDate}
+          searchQuery={debouncedSearchQuery}
+          filterMode={isOperator ? "GST" : nonGstFilter}
+        />
+      )}
+
       {viewing && <InvoiceModal inv={viewing} onClose={() => setViewing(null)} />}
 
       <Dialog open={dateEditOpen} onOpenChange={(v) => {
         setDateEditOpen(v);
         if (!v) setDateEditingId(null);
       }}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md print:hidden">
           <DialogHeader>
             <DialogTitle>Edit Invoice Date</DialogTitle>
           </DialogHeader>
@@ -1946,48 +1991,130 @@ function KPI({ label, value }: { label: string; value: string | number }) {
 
 function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-100 bg-black/50 flex justify-center items-start p-2 sm:p-4 print:bg-white print:p-0 overflow-y-auto pointer-events-auto">
-      <div className="bg-white w-full max-w-4xl rounded-lg shadow-xl print:shadow-none print:max-w-none text-slate-900 my-auto relative flex flex-col max-h-[95vh] print:max-h-none print:block">
-        <style>{`@media print { @page { margin: 4mm; } body { zoom: 0.9; } }`}</style>
-        <div className="p-4 sm:p-6 print:p-2 border-2 border-transparent print:border-none m-2 print:m-0 bg-white overflow-y-auto flex-1 print:overflow-visible">
+    <div className="fixed inset-0 z-100 bg-black/60 flex justify-center items-start p-2 sm:p-4 md:py-6 overflow-y-auto pointer-events-auto print:static print:inset-auto print:block print:w-full print:h-auto print:min-h-0 print:p-0 print:m-0 print:bg-white print:overflow-visible">
+      <div
+        className="bg-white w-full max-w-4xl rounded-lg shadow-xl text-slate-900 my-auto relative flex flex-col print:static print:inset-auto print:top-0 print:block print:w-full print:max-w-none print:m-0 print:my-0 print:p-0 print:shadow-none print:border-none print:h-auto print:min-h-0 printable-invoice-modal"
+        data-printable="true"
+      >
+        <style>{`
+          @media print {
+            @page {
+              size: A4 portrait;
+              margin: 8mm;
+            }
+            html, body {
+              background: white !important;
+              color: black !important;
+              width: 100% !important;
+              height: auto !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              overflow: visible !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            ::-webkit-scrollbar,
+            *::-webkit-scrollbar {
+              display: none !important;
+              width: 0 !important;
+              height: 0 !important;
+              background: transparent !important;
+            }
+            * {
+              scrollbar-width: none !important;
+              -ms-overflow-style: none !important;
+              box-sizing: border-box !important;
+            }
+            .printable-invoice-modal,
+            .printable-invoice-modal *,
+            [data-printable="true"],
+            [data-printable="true"] * {
+              overflow: visible !important;
+              overflow-x: visible !important;
+              overflow-y: visible !important;
+              max-height: none !important;
+            }
+          }
+        `}</style>
+        <div className="p-4 sm:p-6 print:p-0 bg-white w-full print:w-full print:m-0">
           
           <ShopHeader documentLabel={inv.type === "GST" ? "Tax Invoice" : "Invoice"} compact />
 
           {/* Invoice Meta & Customer Details */}
-          <div className="flex justify-between items-start mb-3 text-sm">
-            <div>
+          <div className="flex justify-between items-start mb-3 text-xs gap-4 w-full">
+            <div className="w-1/2 pr-2">
               <div className="font-bold text-[10px] text-slate-500 uppercase tracking-wider mb-0.5">Billed To:</div>
-              <div className="font-bold text-base leading-tight">{inv.customerName}</div>
-              <div className="text-slate-700 text-xs">{inv.customerMobile}</div>
-              <div className="max-w-62.5 text-slate-700 text-xs">{inv.customerAddress || "Address not provided"}</div>
+              <div className="font-bold text-sm text-slate-900 leading-tight break-words">{inv.customerName}</div>
+              <div className="text-slate-700 leading-snug">{inv.customerMobile}</div>
+              <div className="text-slate-700 leading-snug break-words">{inv.customerAddress || "Address not provided"}</div>
             </div>
-            <div className="text-right">
-              <div className="text-xl font-display font-bold mb-1 text-slate-900">{inv.type === "GST" ? "TAX INVOICE" : "INVOICE"}</div>
-              <table className="ml-auto text-left text-slate-700 text-xs">
+            <div className="w-1/2 pl-2 flex flex-col items-end text-right">
+              <div className="text-base font-display font-bold mb-1 text-slate-900">
+                {inv.type === "GST" ? "TAX INVOICE" : "INVOICE"}
+              </div>
+              <table className="text-slate-700 text-xs">
                 <tbody>
-                  <tr><td className="pr-3 py-0.5 text-right font-medium text-slate-500">Invoice No:</td><td className="font-semibold text-slate-900">{inv.number}</td></tr>
-                  <tr><td className="pr-3 py-0.5 text-right font-medium text-slate-500">Date:</td><td className="font-semibold text-slate-900">{formatDate(inv.createdAt)}</td></tr>
+                  <tr>
+                    <td className="pr-2 py-0.5 text-right font-medium text-slate-500 whitespace-nowrap">Invoice Type:</td>
+                    <td className="py-0.5 font-bold text-slate-900 text-right">{inv.type === "GST" ? "GST Invoice" : (inv.number?.startsWith("MAN-") ? "Manual Due" : "Regular Invoice")}</td>
+                  </tr>
+                  <tr>
+                    <td className="pr-2 py-0.5 text-right font-medium text-slate-500 whitespace-nowrap">Invoice No:</td>
+                    <td className="py-0.5 font-bold text-slate-900 text-right break-all">{inv.number}</td>
+                  </tr>
+                  <tr>
+                    <td className="pr-2 py-0.5 text-right font-medium text-slate-500 whitespace-nowrap">Invoice Date:</td>
+                    <td className="py-0.5 font-semibold text-slate-900 text-right whitespace-nowrap">{formatDate(inv.createdAt)}</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
           </div>
 
           {/* Items Table */}
-          <div className="overflow-x-auto w-full mb-3">
-            <table className="w-full text-xs border-collapse border border-slate-300 min-w-150 print:min-w-full">
+          <div className="w-full mb-3 overflow-visible">
+            <table className="w-full text-xs border-collapse border border-slate-300 table-fixed">
+              {inv.type === "GST" ? (
+                <colgroup>
+                  <col className="w-[4%]" />
+                  <col className="w-[22%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[9%]" />
+                </colgroup>
+              ) : (
+                <colgroup>
+                  <col className="w-[4%]" />
+                  <col className="w-[26%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[9%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[5%]" />
+                  <col className="w-[11%]" />
+                </colgroup>
+              )}
               <thead className="bg-slate-100">
                 <tr>
-                  <th className="border border-slate-300 py-1 px-1.5 text-center w-8 text-slate-600">#</th>
+                  <th className="border border-slate-300 py-1 px-1 text-center text-slate-600">#</th>
                   <th className="border border-slate-300 py-1 px-1.5 text-left text-slate-600">Description of Goods</th>
-                {inv.type === "GST" && <th className="border border-slate-300 py-1 px-1.5 text-left text-slate-600">HSN</th>}
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Pcs</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Gross Wt</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">less Wt</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Net Wt</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Rate/g</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Amount</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Making (%)</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-right text-slate-600">Total</th>
+                  {inv.type === "GST" && <th className="border border-slate-300 py-1 px-1 text-center text-slate-600">HSN</th>}
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Pcs</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Gross Wt</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">less Wt</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Net Wt</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Rate/g</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Amount</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Making (%)</th>
+                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -2001,28 +2128,46 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                     sw = Number(subParts[1]);
                   }
                   const c = calcItem(it, inv.type === "GST");
-                  const amount = it.netWeight * it.ratePerGram;
+                  const standardAmount = (Number(it.netWeight) || 0) * (Number(it.ratePerGram) || 0);
+
+                  // Safe fallback if netWeight * ratePerGram is 0 but item/invoice has a total (e.g. Manual Due or fixed amount item)
+                  const lineTotal = c.line > 0
+                    ? c.line
+                    : (Number(it.total) || Number(it.rate) || Number((it as any).amount) || (Array.isArray(inv.items) && inv.items.length === 1 ? Number(inv.subtotal || inv.total || 0) : 0));
+
+                  const amount = standardAmount > 0
+                    ? standardAmount
+                    : (lineTotal - (Number(it.makingCharge) || 0) - (Number(it.stoneCharge) || 0));
+
+                  const displayRate = (Number(it.ratePerGram) || 0) > 0
+                    ? Number(it.ratePerGram)
+                    : (Number(it.rate) || 0) > 0
+                    ? Number(it.rate)
+                    : (Number(it.netWeight) || 0) > 0
+                    ? (amount / Number(it.netWeight))
+                    : lineTotal;
+
                   return (
                     <tr key={i} className="border-b border-slate-300 last:border-0">
-                      <td className="border border-slate-300 py-1 px-1.5 text-center text-slate-600">{i + 1}</td>
-                      <td className="border border-slate-300 py-1 px-1.5">
+                      <td className="border border-slate-300 py-1 px-1 text-center text-slate-600">{i + 1}</td>
+                      <td className="border border-slate-300 py-1 px-1.5 break-words">
                         <div className="font-semibold leading-tight">{it.name}</div>
-                        <div className="text-[10px] text-slate-500">Purity: {it.purity}</div>
+                        <div className="text-[10px] text-slate-500">Purity: {it.purity || "-"}</div>
                       </td>
-                      {inv.type === "GST" && <td className="border border-slate-300 py-1 px-1.5 text-left">{it.hsnCode || ''}</td>}
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{it.qty}</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{gw} g</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{sw} g</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{it.netWeight} g</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{inr(it.ratePerGram)}</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">{inr(amount)}</td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right">
+                      {inv.type === "GST" && <td className="border border-slate-300 py-1 px-1 text-center text-[11px]">{it.hsnCode || ''}</td>}
+                      <td className="border border-slate-300 py-1 px-1 text-right">{it.qty || 1}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{gw !== undefined ? `${gw} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{sw ? `${sw} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{it.netWeight !== undefined ? `${it.netWeight} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">{inr(displayRate)}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">{inr(amount)}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">
                         {(() => {
                           const pct = it.makingChargePct || (it.makingCharge > 0 && it.netWeight > 0 && it.ratePerGram > 0 ? (it.makingCharge / (it.netWeight * it.ratePerGram)) * 100 : 0);
-                          return pct > 0 ? `${Number.isInteger(pct) ? pct : pct.toFixed(2)}%` : '0%';
+                          return pct > 0 ? `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%` : '0%';
                         })()}
                       </td>
-                      <td className="border border-slate-300 py-1 px-1.5 text-right font-bold">{inr(c.line)}</td>
+                      <td className="border border-slate-300 py-1 px-1 text-right font-bold font-mono text-[11px] whitespace-nowrap">{inr(lineTotal)}</td>
                     </tr>
                   );
                 })}
@@ -2031,34 +2176,34 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
           </div>
 
           {/* Calculations & Totals */}
-          <div className="flex flex-col sm:flex-row justify-between items-start text-xs gap-4">
-            <div className="w-full sm:w-1/2 sm:pr-8 order-2 sm:order-1">
+          <div className="flex justify-between items-start text-xs gap-4 my-2 w-full">
+            <div className="w-1/2 pr-4">
               {((inv.balanceDue || 0) <= 0) && (
-                <div className="p-1.5 bg-green-50 border border-green-200 text-green-800 text-center font-bold rounded tracking-widest text-base">
+                <div className="p-2 bg-green-50 border border-green-200 text-green-800 text-center font-bold rounded tracking-widest text-sm">
                   PAYMENT DONE
                 </div>
               )}
             </div>
-            <div className="w-full sm:w-1/2 max-w-sm order-1 sm:order-2">
-              <table className="w-full">
+            <div className="w-1/2 max-w-xs ml-auto">
+              <table className="w-full text-xs">
                 <tbody>
-                  <tr><td className="py-0.5 text-slate-600">Subtotal</td><td className="py-0.5 text-right font-semibold">{inr(inv.subtotal)}</td></tr>
-                  {inv.discount > 0 && <tr><td className="py-0.5 text-slate-600">Discount</td><td className="py-0.5 text-right font-semibold text-green-600">- {inr(inv.discount)}</td></tr>}
-                  {inv.oldGoldAmount > 0 && <tr><td className="py-0.5 text-slate-600">Old Gold / Silver Exchange</td><td className="py-0.5 text-right font-semibold text-green-600">- {inr(inv.oldGoldAmount)}</td></tr>}
+                  <tr><td className="py-0.5 text-slate-600">Subtotal</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.subtotal)}</td></tr>
+                  {inv.discount > 0 && <tr><td className="py-0.5 text-slate-600">Discount</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.discount)}</td></tr>}
+                  {inv.oldGoldAmount > 0 && <tr><td className="py-0.5 text-slate-600">Old Gold / Silver Exchange</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.oldGoldAmount)}</td></tr>}
                   {inv.type === "GST" && (
                     <>
-                      <tr><td className="py-0.5 text-slate-600">CGST @ 1.5%</td><td className="py-0.5 text-right font-semibold">{inr(inv.gstAmount / 2)}</td></tr>
-                      <tr><td className="py-0.5 text-slate-600">SGST @ 1.5%</td><td className="py-0.5 text-right font-semibold">{inr(inv.gstAmount / 2)}</td></tr>
+                      <tr><td className="py-0.5 text-slate-600">CGST @ 1.5%</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
+                      <tr><td className="py-0.5 text-slate-600">SGST @ 1.5%</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
                     </>
                   )}
                   {(() => {
                     const preRound = Math.round((inv.subtotal - inv.discount - inv.oldGoldAmount + (inv.type === "GST" ? inv.gstAmount : 0)) * 100) / 100;
                     const roundOff = Math.round((inv.total - preRound) * 100) / 100;
-                    return roundOff !== 0 ? <tr><td className="py-0.5 text-slate-600">Round Off</td><td className="py-0.5 text-right font-semibold">{inr(roundOff)}</td></tr> : null;
+                    return roundOff !== 0 ? <tr><td className="py-0.5 text-slate-600">Round Off</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(roundOff)}</td></tr> : null;
                   })()}
                   <tr className="border-t-2 border-slate-300 text-sm">
                     <td className="py-1 font-bold text-slate-900">Grand Total</td>
-                    <td className="py-1 text-right font-bold text-slate-900">{inr(inv.total)}</td>
+                    <td className="py-1 pr-1 text-right font-bold font-mono text-slate-900">{inr(inv.total)}</td>
                   </tr>
                   {inv.amountPaid !== undefined && (
                     <>
@@ -2129,7 +2274,7 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                             {advancePaid > 0 && (
                               <tr className="border-t border-slate-200 text-xs">
                                 <td className="py-0.5 text-slate-600">Advance Settled</td>
-                                <td className="py-0.5 text-right font-medium text-green-700">{inr(advancePaid)}</td>
+                                <td className="py-0.5 pr-1 text-right font-medium font-mono text-green-700">{inr(advancePaid)}</td>
                               </tr>
                             )}
                             {sortedModes.map((mode, idx) => (
@@ -2138,13 +2283,13 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                                 className={idx === 0 && advancePaid === 0 ? "border-t border-slate-200 text-xs" : "text-xs"}
                               >
                                 <td className="py-0.5 text-slate-600">Paid ({mode})</td>
-                                <td className="py-0.5 text-right font-medium text-green-700">{inr(modeTotals[mode])}</td>
+                                <td className="py-0.5 pr-1 text-right font-medium font-mono text-green-700">{inr(modeTotals[mode])}</td>
                               </tr>
                             ))}
                             {hasMultiplePayments && (
                               <tr className="text-xs border-t border-slate-200 font-bold">
                                 <td className="py-0.5 text-slate-800">Total Paid</td>
-                                <td className="py-0.5 text-right text-green-700">{inr(inv.amountPaid || 0)}</td>
+                                <td className="py-0.5 pr-1 text-right font-mono text-green-700">{inr(inv.amountPaid || 0)}</td>
                               </tr>
                             )}
                           </>
@@ -2152,7 +2297,7 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                       })()}
                       <tr>
                         <td className="py-0.5 font-bold text-sm">Balance Due</td>
-                        <td className="py-0.5 text-right font-bold text-sm text-rose-700">{inr(inv.balanceDue || 0)}</td>
+                        <td className="py-0.5 pr-1 text-right font-bold font-mono text-sm text-rose-700">{inr(inv.balanceDue || 0)}</td>
                       </tr>
                     </>
                   )}
@@ -2163,7 +2308,7 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
 
           {/* Full-Width Barcode & Scan Block */}
           <div className="mt-4 mb-2 w-full print:break-inside-avoid">
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-2 text-center sm:text-left">
+            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1 text-left">
               Scan & Pay
             </div>
             <div className="w-full block">
@@ -2172,12 +2317,12 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
           </div>
 
           {/* Signatures */}
-          <div className="mt-8 print:mt-6 grid grid-cols-1 sm:grid-cols-2 gap-8 items-end text-[10px] font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
+          <div className="mt-6 grid grid-cols-2 gap-8 items-end text-[10px] font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
             <div className="text-center">
               {inv.customerSignature ? (
                 <img src={inv.customerSignature} alt="Customer Signature" className="h-10 mx-auto mb-1 object-contain" />
               ) : (
-                <div className="w-32 border-t border-slate-300 mb-1 mx-auto"></div>
+                <div className="w-32 border-t border-slate-400 mb-1 mx-auto"></div>
               )}
               Customer Signature
             </div>
@@ -2185,18 +2330,18 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
               {inv.authorizedSignatory ? (
                 <img src={inv.authorizedSignatory} alt="Authorized Signatory" className="h-10 mx-auto mb-1 object-contain" />
               ) : (
-                <div className="w-32 border-t border-slate-300 mb-1 mx-auto"></div>
+                <div className="w-32 border-t border-slate-400 mb-1 mx-auto"></div>
               )}
               Authorized Signatory
             </div>
           </div>
-          <div className="mt-4 print:mt-2 border-t border-slate-200 pt-2 print:pt-1 text-center text-[10px] normal-case tracking-normal font-normal text-slate-600 print:break-inside-avoid">
+          <div className="mt-3 border-t border-slate-200 pt-1.5 text-center text-[9.5px] leading-tight text-slate-600 print:break-inside-avoid">
             <InvoiceTerms compact />
           </div>
         </div>
         
         {/* Action Buttons */}
-        <div className="shrink-0 bg-slate-100 p-4 border-t border-slate-200 rounded-b-lg flex justify-end gap-3 print:hidden">
+        <div className="bg-slate-100 p-4 border-t border-slate-200 rounded-b-lg flex justify-end gap-3 print:hidden">
           <Button variant="outline" onClick={onClose}>Close</Button>
           <Button onClick={() => window.print()}>
             <Printer className="w-4 h-4 mr-2" /> Print Bill

@@ -458,10 +458,52 @@ function Stat({ label, value }: { label: string; value: string | number }) {
 
 function RepairInvoiceModal({ repair, onClose }: { repair: Repair; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-100 bg-black/50 flex justify-center items-start p-2 sm:p-4 print:bg-white print:p-0 overflow-y-auto pointer-events-auto">
-      <div className="bg-white w-full max-w-4xl rounded-lg shadow-xl print:shadow-none print:max-w-none text-slate-900 my-auto relative flex flex-col max-h-[95vh] print:max-h-none print:block">
-        <style>{`@media print { @page { margin: 4mm; } body { zoom: 0.9; } }`}</style>
-        <div className="p-6 sm:p-10 print:p-2 border-2 border-transparent print:border-none m-2 print:m-0 bg-white overflow-y-auto flex-1 print:overflow-visible">
+    <div className="fixed inset-0 z-100 bg-black/60 flex justify-center items-start p-2 sm:p-4 md:py-6 overflow-y-auto pointer-events-auto print:static print:inset-auto print:block print:w-full print:h-auto print:min-h-0 print:p-0 print:m-0 print:bg-white print:overflow-visible">
+      <div
+        className="bg-white w-full max-w-4xl rounded-lg shadow-xl text-slate-900 my-auto relative flex flex-col print:static print:inset-auto print:top-0 print:block print:w-full print:max-w-none print:m-0 print:my-0 print:p-0 print:shadow-none print:border-none print:h-auto print:min-h-0 printable-invoice-modal"
+        data-printable="true"
+      >
+        <style>{`
+          @media print {
+            @page {
+              size: A4 portrait;
+              margin: 8mm;
+            }
+            html, body {
+              background: white !important;
+              color: black !important;
+              width: 100% !important;
+              height: auto !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              overflow: visible !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            ::-webkit-scrollbar,
+            *::-webkit-scrollbar {
+              display: none !important;
+              width: 0 !important;
+              height: 0 !important;
+              background: transparent !important;
+            }
+            * {
+              scrollbar-width: none !important;
+              -ms-overflow-style: none !important;
+              box-sizing: border-box !important;
+            }
+            .printable-invoice-modal,
+            .printable-invoice-modal *,
+            [data-printable="true"],
+            [data-printable="true"] * {
+              overflow: visible !important;
+              overflow-x: visible !important;
+              overflow-y: visible !important;
+              max-height: none !important;
+            }
+          }
+        `}</style>
+        <div className="p-4 sm:p-6 print:p-0 bg-white w-full print:w-full print:m-0">
           
           <ShopHeader documentLabel="Repair Receipt" compact rightElement={<PaymentQr amount={Math.max(0, (repair.estimate || 0) - (repair.advance || 0))} compact />} />
 
@@ -550,7 +592,7 @@ function RepairInvoiceModal({ repair, onClose }: { repair: Repair; onClose: () =
           )}
 
           {/* Signatures */}
-          <div className="mt-12 print:mt-6 grid grid-cols-1 sm:grid-cols-2 gap-8 items-end text-xs font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
+          <div className="mt-12 print:mt-6 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-8 items-end text-xs font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
             <div className="text-center">
               {repair.customerSignature ? (
                 <img src={repair.customerSignature} alt="Customer Signature" className="h-16 mx-auto mb-2 object-contain" />

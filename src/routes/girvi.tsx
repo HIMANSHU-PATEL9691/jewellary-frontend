@@ -1056,10 +1056,44 @@ function GirviModal({ girvi, authUser, onClose }: { girvi: Girvi; authUser: any;
   const displayNote = girvi.note?.replace(/\[(IntPeriod|FwdIntPeriod|IntType|FwdIntType):.*?\]/g, '').trim();
 
   return (
-    <div className="fixed inset-0 z-100 bg-black/50 flex justify-center items-start p-2 sm:p-4 print:bg-white print:p-0 overflow-y-auto pointer-events-auto">
-      <div className="bg-white w-full max-w-3xl rounded-lg shadow-xl print:shadow-none print:max-w-none text-slate-900 my-auto relative flex flex-col max-h-[95vh] print:max-h-none print:block">
-        <style>{`@media print { @page { margin: 4mm; } body { zoom: 0.9; } }`}</style>
-        <div className="p-5 border-2 border-slate-800 m-2 print:m-0 print:p-2 rounded-sm bg-white overflow-y-auto flex-1 print:overflow-visible">
+    <div className="fixed inset-0 z-100 bg-black/50 flex justify-center items-start p-2 sm:p-4 overflow-y-auto pointer-events-auto print:static print:inset-auto print:block print:w-full print:h-auto print:min-h-0 print:p-0 print:m-0 print:bg-white print:overflow-visible">
+      <div
+        className="bg-white w-full max-w-3xl rounded-lg shadow-xl text-slate-900 my-auto relative flex flex-col print:static print:inset-auto print:top-0 print:block print:w-full print:max-w-none print:m-0 print:my-0 print:p-0 print:shadow-none print:border-none print:max-h-none print:h-auto print:min-h-0 printable-invoice-modal"
+        data-printable="true"
+      >
+        <style>{`
+          @media print {
+            @page {
+              size: A4 portrait;
+              margin: 8mm;
+            }
+            ::-webkit-scrollbar {
+              display: none !important;
+              width: 0 !important;
+              height: 0 !important;
+            }
+            * {
+              scrollbar-width: none !important;
+              -ms-overflow-style: none !important;
+            }
+            body {
+              background: white !important;
+              color: black !important;
+              -webkit-print-color-adjust: exact !important;
+              print-color-adjust: exact !important;
+            }
+            .printable-invoice-modal,
+            .printable-invoice-modal *,
+            [data-printable="true"],
+            [data-printable="true"] * {
+              overflow: visible !important;
+              overflow-x: visible !important;
+              overflow-y: visible !important;
+              max-height: none !important;
+            }
+          }
+        `}</style>
+        <div className="p-5 border-2 border-slate-800 m-2 print:m-0 print:p-0 print:border-none rounded-sm bg-white w-full print:w-full print:overflow-visible print:h-auto print:block print:flex-none">
           <ShopHeader documentLabel="Girvi / Pawn Ticket" compact rightElement={<PaymentQr amount={girvi.status === "Closed" ? 0 : total} compact />} />
           
           {/* Meta Info */}

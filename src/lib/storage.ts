@@ -331,9 +331,12 @@ export function calcItem(it: InvoiceItem, isGst: boolean) {
   // We MUST NOT multiply the line total by qty.
   // The monetary base for a line item is:
   //   netWeight * ratePerGram + makingCharge + stoneCharge
-  const base = it.netWeight * it.ratePerGram + it.makingCharge;
+  const standardBase = (Number(it.netWeight) || 0) * (Number(it.ratePerGram) || 0) + (Number(it.makingCharge) || 0) + (Number(it.stoneCharge) || 0);
+  const base = standardBase > 0 
+    ? standardBase 
+    : (Number(it.total) || Number(it.rate) || Number((it as any).amount) || 0);
   const line = base;
-  const gst = isGst ? (line * it.gstPct) / 100 : 0;
+  const gst = isGst ? (line * (Number(it.gstPct) || 0)) / 100 : 0;
   return { line, gst, total: line + gst };
 }
 
