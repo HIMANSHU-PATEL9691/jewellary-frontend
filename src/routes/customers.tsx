@@ -1410,23 +1410,23 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
             }
           }
         `}</style>
-        <div className="p-4 sm:p-6 print:p-0 bg-white w-full print:w-full print:m-0">
-          
+        <div className="p-4 sm:p-6 bg-white w-full print:w-full print:m-0 print:min-h-[273mm] print:flex print:flex-col print:justify-between print:border print:border-slate-300 print:p-4">
+          <div className="w-full">
           <ShopHeader documentLabel={inv.type === "GST" ? "Tax Invoice" : "Invoice"} compact />
 
           {/* Invoice Meta & Customer Details */}
-          <div className="flex justify-between items-start mb-3 text-xs gap-4 w-full">
+          <div className="flex justify-between items-start mb-4 text-sm gap-4 w-full">
             <div className="w-1/2 pr-2">
-              <div className="font-bold text-[10px] text-slate-500 uppercase tracking-wider mb-0.5">Billed To:</div>
-              <div className="font-bold text-sm text-slate-900 leading-tight break-words">{inv.customerName}</div>
-              <div className="text-slate-700 leading-snug">{inv.customerMobile}</div>
-              <div className="text-slate-700 leading-snug break-words">{inv.customerAddress || "Address not provided"}</div>
+              <div className="font-bold text-xs text-slate-500 uppercase tracking-wider mb-0.5">Billed To:</div>
+              <div className="font-bold text-base text-slate-900 leading-tight break-words">{inv.customerName}</div>
+              <div className="text-slate-700 leading-snug text-sm font-medium">{inv.customerMobile}</div>
+              <div className="text-slate-700 leading-snug text-sm break-words">{inv.customerAddress || "Address not provided"}</div>
             </div>
             <div className="w-1/2 pl-2 flex flex-col items-end text-right">
-              <div className="text-base font-display font-bold mb-1 text-slate-900">
+              <div className="text-xl font-display font-bold mb-1 text-slate-900">
                 {inv.type === "GST" ? "TAX INVOICE" : "INVOICE"}
               </div>
-              <table className="text-slate-700 text-xs">
+              <table className="text-slate-700 text-sm">
                 <tbody>
                   <tr>
                     <td className="pr-2 py-0.5 text-right font-medium text-slate-500 whitespace-nowrap">Invoice Type:</td>
@@ -1446,49 +1446,49 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
           </div>
 
           {/* Items Table */}
-          <div className="w-full mb-3 overflow-visible">
-            <table className="w-full text-xs border-collapse border border-slate-300 table-fixed">
+          <div className="w-full mb-4 overflow-visible">
+            <table className="w-full text-[13px] border-collapse border border-slate-300 table-fixed">
               {inv.type === "GST" ? (
                 <colgroup>
                   <col className="w-[4%]" />
-                  <col className="w-[22%]" />
-                  <col className="w-[7%]" />
-                  <col className="w-[5%]" />
-                  <col className="w-[9%]" />
+                  <col className="w-[20%]" />
                   <col className="w-[8%]" />
-                  <col className="w-[9%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[11%]" />
                   <col className="w-[5%]" />
-                  <col className="w-[9%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[7%]" />
+                  <col className="w-[8%]" />
+                  <col className="w-[11%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[6%]" />
+                  <col className="w-[11%]" />
                 </colgroup>
               ) : (
                 <colgroup>
                   <col className="w-[4%]" />
-                  <col className="w-[26%]" />
+                  <col className="w-[24%]" />
                   <col className="w-[5%]" />
                   <col className="w-[9%]" />
                   <col className="w-[8%]" />
                   <col className="w-[9%]" />
                   <col className="w-[12%]" />
-                  <col className="w-[11%]" />
-                  <col className="w-[5%]" />
+                  <col className="w-[12%]" />
+                  <col className="w-[6%]" />
                   <col className="w-[11%]" />
                 </colgroup>
               )}
-              <thead className="bg-slate-100">
+              <thead className="bg-slate-100 text-xs">
                 <tr>
-                  <th className="border border-slate-300 py-1 px-1 text-center text-slate-600">#</th>
-                  <th className="border border-slate-300 py-1 px-1.5 text-left text-slate-600">Description of Goods</th>
-                  {inv.type === "GST" && <th className="border border-slate-300 py-1 px-1 text-center text-slate-600">HSN</th>}
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Pcs</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Gross Wt</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">less Wt</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Net Wt</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Rate/g</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Amount</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Making (%)</th>
-                  <th className="border border-slate-300 py-1 px-1 text-right text-slate-600">Total</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-center text-slate-600">#</th>
+                  <th className="border border-slate-300 py-1.5 px-1.5 text-left text-slate-600">Description of Goods</th>
+                  {inv.type === "GST" && <th className="border border-slate-300 py-1.5 px-1 text-center text-slate-600">HSN</th>}
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Pcs</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Gross Wt</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">less Wt</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Net Wt</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Rate/g</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Amount</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Making (%)</th>
+                  <th className="border border-slate-300 py-1.5 px-1 text-right text-slate-600">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -1523,25 +1523,25 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
 
                   return (
                     <tr key={i} className="border-b border-slate-300 last:border-0">
-                      <td className="border border-slate-300 py-1 px-1 text-center text-slate-600">{i + 1}</td>
-                      <td className="border border-slate-300 py-1 px-1.5 break-words">
-                        <div className="font-semibold leading-tight">{it.name}</div>
-                        <div className="text-[10px] text-slate-500">Purity: {it.purity || "-"}</div>
+                      <td className="border border-slate-300 py-1.5 px-1 text-center text-slate-600">{i + 1}</td>
+                      <td className="border border-slate-300 py-1.5 px-1.5 break-words">
+                        <div className="font-semibold text-sm leading-tight">{it.name}</div>
+                        <div className="text-[11px] text-slate-500">Purity: {it.purity || "-"}</div>
                       </td>
-                      {inv.type === "GST" && <td className="border border-slate-300 py-1 px-1 text-center text-[11px]">{it.hsnCode || ''}</td>}
-                      <td className="border border-slate-300 py-1 px-1 text-right">{it.qty || 1}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{gw !== undefined ? `${gw} g` : '0 g'}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{sw ? `${sw} g` : '0 g'}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">{it.netWeight !== undefined ? `${it.netWeight} g` : '0 g'}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">{inr(displayRate)}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right font-mono text-[11px] whitespace-nowrap">{inr(amount)}</td>
-                      <td className="border border-slate-300 py-1 px-1 text-right whitespace-nowrap">
+                      {inv.type === "GST" && <td className="border border-slate-300 py-1.5 px-1 text-center text-xs">{it.hsnCode || ''}</td>}
+                      <td className="border border-slate-300 py-1.5 px-1 text-right">{it.qty || 1}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right whitespace-nowrap">{gw !== undefined ? `${gw} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right whitespace-nowrap">{sw ? `${sw} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right whitespace-nowrap">{it.netWeight !== undefined ? `${it.netWeight} g` : '0 g'}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right font-mono text-[12.5px] whitespace-nowrap">{inr(displayRate)}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right font-mono text-[12.5px] whitespace-nowrap">{inr(amount)}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right whitespace-nowrap">
                         {(() => {
                           const pct = it.makingChargePct || (it.makingCharge > 0 && it.netWeight > 0 && it.ratePerGram > 0 ? (it.makingCharge / (it.netWeight * it.ratePerGram)) * 100 : 0);
                           return pct > 0 ? `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%` : '0%';
                         })()}
                       </td>
-                      <td className="border border-slate-300 py-1 px-1 text-right font-bold font-mono text-[11px] whitespace-nowrap">{inr(lineTotal)}</td>
+                      <td className="border border-slate-300 py-1.5 px-1 text-right font-bold font-mono text-[12.5px] whitespace-nowrap">{inr(lineTotal)}</td>
                     </tr>
                   );
                 })}
@@ -1550,34 +1550,34 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
           </div>
 
           {/* Calculations & Totals */}
-          <div className="flex justify-between items-start text-xs gap-4 my-2 w-full">
+          <div className="flex justify-between items-start text-sm gap-4 my-3 w-full">
             <div className="w-1/2 pr-4">
               {((inv.balanceDue || 0) <= 0) && (
-                <div className="p-2 bg-green-50 border border-green-200 text-green-800 text-center font-bold rounded tracking-widest text-sm">
+                <div className="p-2.5 bg-green-50 border border-green-200 text-green-800 text-center font-bold rounded tracking-widest text-base">
                   PAYMENT DONE
                 </div>
               )}
             </div>
-            <div className="w-1/2 max-w-xs ml-auto">
-              <table className="w-full text-xs">
+            <div className="w-1/2 max-w-sm ml-auto">
+              <table className="w-full text-sm">
                 <tbody>
-                  <tr><td className="py-0.5 text-slate-600">Subtotal</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.subtotal)}</td></tr>
-                  {inv.discount > 0 && <tr><td className="py-0.5 text-slate-600">Discount</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.discount)}</td></tr>}
-                  {inv.oldGoldAmount > 0 && <tr><td className="py-0.5 text-slate-600">Old Gold / Silver Exchange</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.oldGoldAmount)}</td></tr>}
+                  <tr><td className="py-1 text-slate-600">Subtotal</td><td className="py-1 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.subtotal)}</td></tr>
+                  {inv.discount > 0 && <tr><td className="py-1 text-slate-600">Discount</td><td className="py-1 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.discount)}</td></tr>}
+                  {inv.oldGoldAmount > 0 && <tr><td className="py-1 text-slate-600">Old Gold / Silver Exchange</td><td className="py-1 pr-1 text-right font-semibold font-mono text-green-700">- {inr(inv.oldGoldAmount)}</td></tr>}
                   {inv.type === "GST" && (
                     <>
-                      <tr><td className="py-0.5 text-slate-600">CGST @ 1.5%</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
-                      <tr><td className="py-0.5 text-slate-600">SGST @ 1.5%</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
+                      <tr><td className="py-1 text-slate-600">CGST @ 1.5%</td><td className="py-1 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
+                      <tr><td className="py-1 text-slate-600">SGST @ 1.5%</td><td className="py-1 pr-1 text-right font-semibold font-mono text-slate-900">{inr(inv.gstAmount / 2)}</td></tr>
                     </>
                   )}
                   {(() => {
                     const preRound = Math.round((inv.subtotal - inv.discount - inv.oldGoldAmount + (inv.type === "GST" ? inv.gstAmount : 0)) * 100) / 100;
                     const roundOff = Math.round((inv.total - preRound) * 100) / 100;
-                    return roundOff !== 0 ? <tr><td className="py-0.5 text-slate-600">Round Off</td><td className="py-0.5 pr-1 text-right font-semibold font-mono text-slate-900">{inr(roundOff)}</td></tr> : null;
+                    return roundOff !== 0 ? <tr><td className="py-1 text-slate-600">Round Off</td><td className="py-1 pr-1 text-right font-semibold font-mono text-slate-900">{inr(roundOff)}</td></tr> : null;
                   })()}
-                  <tr className="border-t-2 border-slate-300 text-sm">
-                    <td className="py-1 font-bold text-slate-900">Grand Total</td>
-                    <td className="py-1 pr-1 text-right font-bold font-mono text-slate-900">{inr(inv.total)}</td>
+                  <tr className="border-t-2 border-slate-300 text-base">
+                    <td className="py-1.5 font-bold text-slate-900">Grand Total</td>
+                    <td className="py-1.5 pr-1 text-right font-bold font-mono text-slate-900">{inr(inv.total)}</td>
                   </tr>
                   {inv.amountPaid !== undefined && (
                     <>
@@ -1643,32 +1643,32 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
                         return (
                           <>
                             {advancePaid > 0 && (
-                              <tr className="border-t border-slate-200 text-xs">
-                                <td className="py-0.5 text-slate-600">Advance Settled</td>
-                                <td className="py-0.5 pr-1 text-right font-medium font-mono text-green-700">{inr(advancePaid)}</td>
+                              <tr className="border-t border-slate-200 text-sm">
+                                <td className="py-1 text-slate-600">Advance Settled</td>
+                                <td className="py-1 pr-1 text-right font-medium font-mono text-green-700">{inr(advancePaid)}</td>
                               </tr>
                             )}
                             {sortedModes.map((mode, idx) => (
                               <tr
                                 key={mode}
-                                className={idx === 0 && advancePaid === 0 ? "border-t border-slate-200 text-xs" : "text-xs"}
+                                className={idx === 0 && advancePaid === 0 ? "border-t border-slate-200 text-sm" : "text-sm"}
                               >
-                                <td className="py-0.5 text-slate-600">Paid ({mode})</td>
-                                <td className="py-0.5 pr-1 text-right font-medium font-mono text-green-700">{inr(modeTotals[mode])}</td>
+                                <td className="py-1 text-slate-600">Paid ({mode})</td>
+                                <td className="py-1 pr-1 text-right font-medium font-mono text-green-700">{inr(modeTotals[mode])}</td>
                               </tr>
                             ))}
                             {hasMultiplePayments && (
-                              <tr className="text-xs border-t border-slate-200 font-bold">
-                                <td className="py-0.5 text-slate-800">Total Paid</td>
-                                <td className="py-0.5 pr-1 text-right font-mono text-green-700">{inr(inv.amountPaid || 0)}</td>
+                              <tr className="text-sm border-t border-slate-200 font-bold">
+                                <td className="py-1 text-slate-800">Total Paid</td>
+                                <td className="py-1 pr-1 text-right font-mono text-green-700">{inr(inv.amountPaid || 0)}</td>
                               </tr>
                             )}
                           </>
                         );
                       })()}
                       <tr>
-                        <td className="py-0.5 font-bold text-sm">Balance Due</td>
-                        <td className="py-0.5 pr-1 text-right font-bold font-mono text-sm text-rose-700">{inr(inv.balanceDue || 0)}</td>
+                        <td className="py-1 font-bold text-base">Balance Due</td>
+                        <td className="py-1 pr-1 text-right font-bold font-mono text-base text-rose-700">{inr(inv.balanceDue || 0)}</td>
                       </tr>
                     </>
                   )}
@@ -1676,10 +1676,12 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
               </table>
             </div>
           </div>
+          </div>
 
+          <div className="w-full print:mt-auto pt-4">
           {/* Full-Width Barcode & Scan Block */}
-          <div className="mt-4 mb-2 w-full print:break-inside-avoid">
-            <div className="text-[10px] text-slate-500 uppercase tracking-wider font-bold mb-1 text-left">
+          <div className="mb-2 w-full print:break-inside-avoid">
+            <div className="text-xs text-slate-500 uppercase tracking-wider font-bold mb-1 text-left">
               Scan & Pay
             </div>
             <div className="w-full block">
@@ -1688,12 +1690,12 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
           </div>
 
           {/* Signatures */}
-          <div className="mt-6 grid grid-cols-2 gap-8 items-end text-[10px] font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
+          <div className="mt-6 grid grid-cols-2 gap-8 items-end text-xs font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
             <div className="text-center">
               {inv.customerSignature ? (
                 <img src={inv.customerSignature} alt="Customer Signature" className="h-10 mx-auto mb-1 object-contain" />
               ) : (
-                <div className="w-32 border-t border-slate-400 mb-1 mx-auto"></div>
+                <div className="w-36 border-t border-slate-400 mb-1 mx-auto"></div>
               )}
               Customer Signature
             </div>
@@ -1701,13 +1703,14 @@ function InvoiceModal({ inv, onClose }: { inv: any; onClose: () => void }) {
               {inv.authorizedSignatory ? (
                 <img src={inv.authorizedSignatory} alt="Authorized Signatory" className="h-10 mx-auto mb-1 object-contain" />
               ) : (
-                <div className="w-32 border-t border-slate-400 mb-1 mx-auto"></div>
+                <div className="w-36 border-t border-slate-400 mb-1 mx-auto"></div>
               )}
               Authorized Signatory
             </div>
           </div>
-          <div className="mt-3 border-t border-slate-200 pt-1.5 text-center text-[9.5px] leading-tight text-slate-600 print:break-inside-avoid">
+          <div className="mt-3 border-t border-slate-200 pt-2 text-center text-[11px] leading-snug text-slate-600 print:break-inside-avoid">
             <InvoiceTerms compact />
+          </div>
           </div>
         </div>
         

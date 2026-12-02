@@ -21,18 +21,18 @@ export function ShopHeader({ documentLabel, compact = false, rightElement }: { d
     <div className={`border-b-2 border-slate-300 flex flex-col sm:flex-row justify-between items-start gap-4 ${compact ? "pb-2.5 print:pb-2 mb-3.5 print:mb-2.5" : "pb-4 print:pb-3 mb-5 print:mb-3"} pt-0 print:pt-0`}>
       <div className={rightElement ? "text-left flex-1" : "text-center w-full"}>
         <div className={`flex ${rightElement ? "justify-start" : "justify-center"} mb-2 print:mb-1.5`}>
-          <img src="/logo.png" alt="Shop Logo" className={`object-contain ${compact ? "h-14 print:h-12" : "h-16 print:h-14"}`} />
+          <img src="/logo.png" alt="Shop Logo" className={`object-contain ${compact ? "h-16 print:h-16" : "h-18 print:h-16"}`} />
         </div>
-        <h2 className={`${compact ? "text-2xl print:text-xl" : "text-3xl print:text-2xl"} font-display font-bold uppercase tracking-widest text-slate-900 leading-tight`}>
+        <h2 className={`${compact ? "text-3xl print:text-3xl" : "text-3xl print:text-3xl"} font-display font-bold uppercase tracking-widest text-slate-900 leading-tight`}>
           {SHOP_DETAILS.name}
         </h2>
-        <p className="mt-1 print:mt-0.5 text-xs font-medium text-slate-700 leading-snug">{SHOP_DETAILS.address}</p>
-        <p className="text-xs font-semibold text-slate-800 leading-snug">Mobile: {SHOP_DETAILS.phones.join(" / ")}</p>
+        <p className="mt-1 print:mt-0.5 text-sm font-medium text-slate-700 leading-snug">{SHOP_DETAILS.address}</p>
+        <p className="text-sm font-semibold text-slate-800 leading-snug">Mobile: {SHOP_DETAILS.phones.join(" / ")}</p>
         {isTax && (
-          <p className="text-xs font-semibold text-slate-800 leading-snug">GSTIN: {SHOP_DETAILS.gstNumber}</p>
+          <p className="text-sm font-semibold text-slate-800 leading-snug">GSTIN: {SHOP_DETAILS.gstNumber}</p>
         )}
         {documentLabel && (
-          <p className="mt-1.5 print:mt-1 text-[11px] font-bold uppercase tracking-[0.25em] text-slate-600">{documentLabel}</p>
+          <p className="mt-1.5 print:mt-1 text-xs font-bold uppercase tracking-[0.25em] text-slate-600">{documentLabel}</p>
         )}
       </div>
       {rightElement && (

@@ -87,11 +87,13 @@ export function BatchInvoicePrintModal({
               break-after: page !important;
               page-break-inside: avoid !important;
               break-inside: avoid !important;
-              min-height: 0;
-              display: block;
-              padding: 0 !important;
+              min-height: 273mm !important;
+              display: flex !important;
+              flex-direction: column !important;
+              justify-content: space-between !important;
+              padding: 16px !important;
               margin: 0 !important;
-              border: none !important;
+              border: 1px solid #cbd5e1 !important;
               box-shadow: none !important;
             }
             .batch-invoice-page:last-child {
@@ -456,7 +458,7 @@ export function BatchInvoicePrintModal({
               </div>
 
               {/* Signatures & Terms */}
-              <div className="mt-8 print:mt-4">
+              <div className="mt-8 print:mt-auto pt-4">
                 <div className="grid grid-cols-2 gap-8 items-end text-[10px] font-bold text-slate-500 uppercase tracking-wider print:break-inside-avoid">
                   <div className="text-center">
                     {inv.customerSignature ? (
